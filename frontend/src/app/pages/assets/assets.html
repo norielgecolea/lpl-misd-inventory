@@ -1,0 +1,131 @@
+<div class="page-head">
+  <h1>Assets</h1>
+  <button class="btn" type="button" (click)="showForm.set(true)">Register asset</button>
+</div>
+
+@if (message()) {
+  <p class="notice-ok">{{ message() }}</p>
+}
+@if (error() && !showForm()) {
+  <p class="notice">{{ error() }}</p>
+}
+
+<form class="toolbar" (ngSubmit)="load()">
+  <label class="lbl">Search
+    <input class="field" name="query" [ngModel]="query()" (ngModelChange)="query.set($event)" />
+  </label>
+  <label class="lbl">Department
+    <select class="field" name="departmentId" [ngModel]="departmentId()" (ngModelChange)="departmentId.set($event)">
+      <option value="">All</option>
+      @for (department of departments(); track department.id) {
+        <option [value]="department.id">{{ department.name }}</option>
+      }
+    </select>
+  </label>
+  <label class="lbl">Category
+    <select class="field" name="category" [ngModel]="category()" (ngModelChange)="category.set($event)">
+      <option value="">All</option>
+      @for (item of categories; track item) {
+        <option [value]="item">{{ categoryLabel(item) }}</option>
+      }
+    </select>
+  </label>
+  <button class="btn" type="submit">Filter</button>
+</form>
+
+<div class="sheet">
+  <table class="data">
+    <thead>
+      <tr>
+        <th>Tag</th>
+        <th>Category</th>
+        <th>Description</th>
+        <th>Department</th>
+        <th>Purchased</th>
+        <th>Accountability</th>
+        <th>Status</th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (asset of assets(); track asset.id) {
+        <tr>
+          <td><a [routerLink]="['/assets', asset.id]">{{ asset.assetTag }}</a></td>
+          <td>{{ categoryLabel(asset.category) }}</td>
+          <td>{{ asset.description }}</td>
+          <td>{{ asset.departmentName }}</td>
+          <td>{{ formatDate(asset.acquiredOn) }}</td>
+          <td>{{ asset.custodianName || 'Unassigned' }}</td>
+          <td>{{ statusLabel(asset.status) }}</td>
+        </tr>
+      } @empty {
+        <tr><td colspan="7">No assets match this filter.</td></tr>
+      }
+    </tbody>
+  </table>
+</div>
+
+<app-modal [open]="showForm()" title="Register asset" [wide]="true" (closed)="showForm.set(false)">
+  @if (error()) {
+    <p class="notice">{{ error() }}</p>
+  }
+  <form class="form-grid register-form" (ngSubmit)="create()">
+    <label class="lbl">Asset tag<input class="field" name="assetTag" [ngModel]="assetTag()" (ngModelChange)="assetTag.set($event)" /></label>
+    <label class="lbl">Category
+      <select class="field" name="formCategory" [ngModel]="formCategory()" (ngModelChange)="formCategory.set($event)">
+        @for (item of categories; track item) {
+          <option [value]="item">{{ categoryLabel(item) }}</option>
+        }
+      </select>
+    </label>
+    <label class="lbl span-2">Description<input class="field" name="description" [ngModel]="description()" (ngModelChange)="description.set($event)" /></label>
+    <label class="lbl">Department
+      <select class="field" name="formDepartment" [ngModel]="formDepartment()" (ngModelChange)="formDepartment.set($event)">
+        <option value="">Select</option>
+        @for (department of departments(); track department.id) {
+          <option [value]="department.id">{{ department.name }}</option>
+        }
+      </select>
+    </label>
+    <label class="lbl">Status
+      <select class="field" name="formStatus" [ngModel]="formStatus()" (ngModelChange)="formStatus.set($event)">
+        <option value="IN_SERVICE">In service</option>
+        <option value="IN_STORAGE">In storage</option>
+      </select>
+    </label>
+    <p class="hint span-2">This department is kept until the asset is assigned. Assignment uses the employee's department.</p>
+    <label class="lbl">Date of purchase
+      <input class="field" type="date" name="acquiredOn" [ngModel]="acquiredOn()" (ngModelChange)="acquiredOn.set($event)" />
+    </label>
+    <label class="lbl">Serial number<input class="field" name="serialNumber" [ngModel]="serialNumber()" (ngModelChange)="serialNumber.set($event)" /></label>
+    <label class="lbl">Brand<input class="field" name="brand" [ngModel]="brand()" (ngModelChange)="brand.set($event)" /></label>
+    <label class="lbl">Model<input class="field" name="model" [ngModel]="model()" (ngModelChange)="model.set($event)" /></label>
+    @if (formCategory() === 'COMPUTER') {
+      <p class="section-label span-2">Computer</p>
+      <label class="lbl">Form factor
+        <select class="field" name="formFactor" [ngModel]="formFactor()" (ngModelChange)="onFormFactor($event)">
+          <option value="DESKTOP">Desktop system unit</option>
+          <option value="AIO">All-in-one</option>
+          <option value="LAPTOP">Laptop</option>
+        </select>
+      </label>
+      <label class="lbl">Processor<input class="field" name="processor" [ngModel]="processor()" (ngModelChange)="processor.set($event)" /></label>
+      <label class="lbl">Memory<input class="field" name="memory" [ngModel]="memory()" (ngModelChange)="memory.set($event)" /></label>
+      <label class="lbl">Operating system<input class="field" name="operatingSystem" [ngModel]="operatingSystem()" (ngModelChange)="operatingSystem.set($event)" /></label>
+      <fieldset class="bundle">
+        <legend>Also register</legend>
+        <div class="checks">
+          <label class="check"><input type="checkbox" [checked]="includesMouse()" (change)="includesMouse.set($any($event.target).checked)" /> Mouse <span class="suffix">-M</span></label>
+          <label class="check"><input type="checkbox" [checked]="includesKeyboard()" (change)="includesKeyboard.set($any($event.target).checked)" /> Keyboard <span class="suffix">-K</span></label>
+          @if (formFactor() !== 'AIO') {
+            <label class="check"><input type="checkbox" [checked]="includesMonitor()" (change)="includesMonitor.set($any($event.target).checked)" /> Monitor <span class="suffix">-MON</span></label>
+          }
+          </div>
+          <p class="hint">Date of purchase, brand, model, and serial number follow this asset.</p>
+        </fieldset>
+    }
+    <div class="form-actions">
+      <button class="btn-plain" type="button" (click)="showForm.set(false)">Cancel</button>
+      <button class="btn" type="submit" [disabled]="saving()">Save asset</button>
+    </div>
+  </form>
+</app-modal>

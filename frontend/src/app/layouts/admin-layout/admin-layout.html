@@ -1,0 +1,49 @@
+<div class="shell">
+  <aside class="sidebar">
+    <div class="brand-block">
+      <div class="brand-mark">Lyceum of the Philippines University</div>
+      <div class="brand-name">Asset Inventory</div>
+    </div>
+    <nav class="sidenav">
+      <a routerLink="/dashboard" routerLinkActive="is-active">Dashboard</a>
+      <a routerLink="/assets" routerLinkActive="is-active">Assets</a>
+      <a routerLink="/personnel" routerLinkActive="is-active">Employees</a>
+      <a routerLink="/departments" routerLinkActive="is-active">Departments</a>
+      <a routerLink="/recommendations" routerLinkActive="is-active">Recommendations</a>
+      @if (auth.isAdmin()) {
+        <a routerLink="/users" routerLinkActive="is-active">Users</a>
+        <a routerLink="/audit" routerLinkActive="is-active">Audit log</a>
+      }
+    </nav>
+    <div class="sidebar-foot">
+      <div class="sidebar-user">{{ auth.user()?.username }}</div>
+      <button type="button" (click)="showPassword.set(true)">Change password</button>
+      <button type="button" (click)="logout()">Log out</button>
+    </div>
+  </aside>
+
+  <main class="workspace">
+    <router-outlet />
+  </main>
+</div>
+
+<app-modal [open]="showPassword()" title="Change password" (closed)="showPassword.set(false)">
+  @if (passwordError()) {
+    <p class="notice">{{ passwordError() }}</p>
+  }
+  @if (passwordMessage()) {
+    <p class="notice-ok">{{ passwordMessage() }}</p>
+  }
+  <form class="form-grid" (ngSubmit)="changePassword()">
+    <label class="lbl">Current password
+      <input class="field" type="password" name="currentPassword" [ngModel]="currentPassword()" (ngModelChange)="currentPassword.set($event)" />
+    </label>
+    <label class="lbl">New password
+      <input class="field" type="password" name="newPassword" [ngModel]="newPassword()" (ngModelChange)="newPassword.set($event)" />
+    </label>
+    <div class="form-actions">
+      <button class="btn-plain" type="button" (click)="showPassword.set(false)">Cancel</button>
+      <button class="btn" type="submit" [disabled]="savingPassword()">Update</button>
+    </div>
+  </form>
+</app-modal>

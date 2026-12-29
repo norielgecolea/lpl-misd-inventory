@@ -1,0 +1,100 @@
+services:
+  postgres:
+    image: postgres:17
+    container_name: asset-inventory-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_DB: ${POSTGRES_DB:-asset_inventory}
+    ports:
+      - "${POSTGRES_BIND:-127.0.0.1}:${POSTGRES_PORT:-5436}:5432"
+    volumes:
+      - ./data/postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-asset_inventory}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  tomcat:
+    build:
+      context: .
+      dockerfile: docker/tomcat/Dockerfile
+    image: lpu-asset-inventory-tomcat:1
+    container_name: asset-inventory-tomcat
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${TOMCAT_PORT:-8086}:8080"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-asset_inventory}
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-postgres}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      APP_JWT_SECRET: ${APP_JWT_SECRET:-dev-only-change-this-secret-key-32b}
+      APP_ADMIN_USERNAME: ${APP_ADMIN_USERNAME:-admin}
+      APP_ADMIN_PASSWORD: ${APP_ADMIN_PASSWORD:-ChangeMe123!}
+      APP_DIRECTORY_BASE_URL: ${APP_DIRECTORY_BASE_URL:-}
+      APP_DIRECTORY_API_KEY: ${APP_DIRECTORY_API_KEY:-}
+      GATE_ATTENDANCE_DB_HOST: ${GATE_ATTENDANCE_DB_HOST:-10.1.10.16}
+      GATE_ATTENDANCE_DB_PORT: ${GATE_ATTENDANCE_DB_PORT:-5432}
+      GATE_ATTENDANCE_DB_NAME: ${GATE_ATTENDANCE_DB_NAME:-postgres}
+      GATE_ATTENDANCE_DB_USER: ${GATE_ATTENDANCE_DB_USER:-postgres}
+      GATE_ATTENDANCE_DB_PASSWORD: ${GATE_ATTENDANCE_DB_PASSWORD:-Lpu-1234}
+      TZ: Asia/Manila
+      JAVA_OPTS: "-Xms256m -Xmx768m -Dlpu.log.dir=/usr/local/tomcat/logs"
+    volumes:
+      - ./data/tomcat/logs:/usr/local/tomcat/logs
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  angular:
+    image: node:24-alpine
+    container_name: asset-inventory-angular
+    working_dir: /app
+    volumes:
+      - ./frontend:/app
+      - angular_node_modules:/app/node_modules
+    ports:
+      - "127.0.0.1:${ANGULAR_PORT:-4206}:4200"
+    environment:
+      BACKEND_URL: http://tomcat:8080
+      FRONTEND_MODE: ${FRONTEND_MODE:-development}
+      PORT: "4200"
+      HOST: "0.0.0.0"
+    command: >
+      sh -c "test -f package.json || { echo 'Missing package.json — mount ./frontend to /app'; exit 1; };
+      if [ \"$${FRONTEND_MODE:-development}\" = development ]; then
+        test -x node_modules/.bin/ng || npm install;
+        npx ng serve --host 0.0.0.0 --port 4200 --proxy-config proxy.conf.js;
+      else
+        test -f dist/lpu-asset-inventory/browser/index.html || { npm install && npx ng build; };
+        PORT=4200 HOST=0.0.0.0 node server.mjs;
+      fi"
+    depends_on:
+      - tomcat
+
+  web:
+    build:
+      context: ./docker/web
+    image: lpu-asset-inventory-nginx:latest
+    container_name: asset-inventory-web
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./data/web/templates:/etc/nginx/templates
+      # Writable so missing (gitignored) certs can be auto-generated on first start
+      - ./data/web/certs:/etc/nginx/certs
+    environment:
+      SERVER_NAME: ${SERVER_NAME:-localhost}
+      UPSTREAM_HOST: angular
+      UPSTREAM_PORT: 4200
+      TOMCAT_HOST: tomcat
+      TOMCAT_PORT: 8080
+    depends_on:
+      - angular
+      - tomcat
+
+volumes:
+  angular_node_modules:

@@ -1,0 +1,246 @@
+<p><a routerLink="/assets">Back to assets</a></p>
+
+@if (message()) {
+  <p class="notice-ok">{{ message() }}</p>
+}
+@if (error() && !showEdit() && !showUnretire() && !showAssign() && !showRelease() && !showRetire()) {
+  <p class="notice">{{ error() }}</p>
+}
+
+@if (asset(); as item) {
+  <div class="page-head">
+    <div>
+      <h1>{{ item.assetTag }}</h1>
+      <p class="meta">{{ categoryLabel(item.category) }} · {{ item.departmentName }} · {{ statusLabel(item.status) }}</p>
+    </div>
+    <div class="page-actions">
+      <button class="btn" type="button" (click)="openEdit()">Edit</button>
+      @if (item.status === 'RETIRED' && auth.isAdmin()) {
+        <button class="btn-plain" type="button" (click)="showUnretire.set(true)">Unretire</button>
+      }
+      @if (item.status !== 'RETIRED') {
+        <button class="btn-plain" type="button" (click)="openAssign()">Assign</button>
+        @if (item.custodianId) {
+          <button class="btn-plain" type="button" (click)="showRelease.set(true)">Release</button>
+        }
+        <button class="btn-plain" type="button" (click)="showRetire.set(true)">Retire</button>
+      }
+    </div>
+  </div>
+
+  <section class="sheet" style="padding: 12px">
+    <dl class="detail-grid">
+      <dt>Description</dt><dd>{{ item.description }}</dd>
+      <dt>Brand</dt><dd>{{ item.brand || '—' }}</dd>
+      <dt>Model</dt><dd>{{ item.model || '—' }}</dd>
+      <dt>Serial number</dt><dd>{{ item.serialNumber || '—' }}</dd>
+      <dt>Date of purchase</dt><dd>{{ formatDate(item.acquiredOn) }}</dd>
+      <dt>Notes</dt><dd>{{ item.notes || '—' }}</dd>
+      <dt>Accountability</dt>
+      <dd>{{ item.custodianName || 'Unassigned' }} {{ item.custodianEmployeeNo ? '(' + item.custodianEmployeeNo + ')' : '' }}</dd>
+      @if (item.specification; as spec) {
+        <dt>Form factor</dt><dd>{{ formFactorLabel(spec.formFactor) }}</dd>
+        <dt>Processor</dt><dd>{{ spec.processor || '—' }}</dd>
+        <dt>Memory</dt><dd>{{ spec.memory || '—' }}</dd>
+        <dt>Storage</dt><dd>{{ spec.storage || '—' }}</dd>
+        <dt>Operating system</dt><dd>{{ spec.operatingSystem || '—' }}</dd>
+        <dt>Hostname</dt><dd>{{ spec.hostname || '—' }}</dd>
+        <dt>MAC address</dt><dd>{{ spec.macAddress || '—' }}</dd>
+      }
+    </dl>
+  </section>
+
+  <h2 class="section-title">Assignment history</h2>
+  <div class="sheet">
+    <table class="data">
+      <thead>
+        <tr>
+          <th>Employee</th>
+          <th>From</th>
+          <th>Until</th>
+          <th>Processed by</th>
+          <th>Reason</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (row of history(); track row.id) {
+          <tr>
+            <td>{{ row.employeeNo }} {{ row.personnelName }}</td>
+            <td>{{ formatWhen(row.assignedAt) }}</td>
+            <td>{{ row.active ? 'Active' : formatWhen(row.releasedAt) }}</td>
+            <td>{{ row.assignedBy }}</td>
+            <td>{{ row.releaseReason || '—' }}</td>
+          </tr>
+        } @empty {
+          <tr><td colspan="5">This asset has never been assigned.</td></tr>
+        }
+      </tbody>
+    </table>
+  </div>
+
+  <app-modal [open]="showEdit()" title="Edit asset" [wide]="true" (closed)="closeEdit()">
+    @if (error()) {
+      <p class="notice">{{ error() }}</p>
+    }
+    <form class="form-grid register-form" (ngSubmit)="saveEdit()">
+      <label class="lbl">Asset tag<input class="field" name="assetTag" [ngModel]="assetTag()" (ngModelChange)="assetTag.set($event)" /></label>
+      <label class="lbl">Category
+        <select class="field" name="category" [ngModel]="category()" (ngModelChange)="onCategory($event)">
+          @for (item of categories; track item) {
+            <option [value]="item">{{ categoryLabel(item) }}</option>
+          }
+        </select>
+      </label>
+      <label class="lbl span-2">Description<input class="field" name="description" [ngModel]="description()" (ngModelChange)="description.set($event)" /></label>
+      <label class="lbl">Department
+        <select class="field" name="departmentId" [ngModel]="departmentId()" (ngModelChange)="departmentId.set($event)">
+          @for (department of departments(); track department.id) {
+            <option [value]="department.id">{{ department.name }}</option>
+          }
+        </select>
+      </label>
+      <label class="lbl">Status
+        @if (item.status === 'RETIRED' && !auth.isAdmin()) {
+          <select class="field" name="status" [ngModel]="status()" disabled>
+            <option value="RETIRED">Retired</option>
+          </select>
+        } @else {
+          <select class="field" name="status" [ngModel]="status()" (ngModelChange)="status.set($event)">
+            <option value="IN_SERVICE">In service</option>
+            <option value="IN_STORAGE">In storage</option>
+            <option value="RETIRED">Retired</option>
+          </select>
+        }
+      </label>
+      <p class="hint span-2">This department is kept until the asset is assigned. Assignment uses the employee's department.</p>
+      <label class="lbl">Date of purchase
+        <input class="field" type="date" name="acquiredOn" [ngModel]="acquiredOn()" (ngModelChange)="acquiredOn.set($event)" />
+      </label>
+      <label class="lbl">Serial number<input class="field" name="serialNumber" [ngModel]="serialNumber()" (ngModelChange)="serialNumber.set($event)" /></label>
+      <label class="lbl">Brand<input class="field" name="brand" [ngModel]="brand()" (ngModelChange)="brand.set($event)" /></label>
+      <label class="lbl">Model<input class="field" name="model" [ngModel]="model()" (ngModelChange)="model.set($event)" /></label>
+      <label class="lbl span-2">Notes
+        <textarea class="field" rows="2" name="notes" [ngModel]="notes()" (ngModelChange)="notes.set($event)"></textarea>
+      </label>
+      @if (category() === 'COMPUTER') {
+        <p class="section-label span-2">Computer</p>
+        <label class="lbl">Form factor
+          <select class="field" name="formFactor" [ngModel]="formFactor()" (ngModelChange)="onFormFactor($event)">
+            <option value="DESKTOP">Desktop system unit</option>
+            <option value="AIO">All-in-one</option>
+            <option value="LAPTOP">Laptop</option>
+          </select>
+        </label>
+        <label class="lbl">Processor<input class="field" name="processor" [ngModel]="processor()" (ngModelChange)="processor.set($event)" /></label>
+        <label class="lbl">Memory<input class="field" name="memory" [ngModel]="memory()" (ngModelChange)="memory.set($event)" /></label>
+        <label class="lbl">Storage<input class="field" name="storage" [ngModel]="storage()" (ngModelChange)="storage.set($event)" /></label>
+        <label class="lbl">Operating system<input class="field" name="operatingSystem" [ngModel]="operatingSystem()" (ngModelChange)="operatingSystem.set($event)" /></label>
+        <label class="lbl">Hostname<input class="field" name="hostname" [ngModel]="hostname()" (ngModelChange)="hostname.set($event)" /></label>
+        <label class="lbl span-2">MAC address<input class="field" name="macAddress" [ngModel]="macAddress()" (ngModelChange)="macAddress.set($event)" /></label>
+        <fieldset class="bundle">
+          <legend>Also register</legend>
+          <div class="checks">
+            <label class="check"><input type="checkbox" [checked]="includesMouse()" (change)="onMouseToggle($event)" /> Mouse <span class="suffix">-M</span></label>
+            <label class="check"><input type="checkbox" [checked]="includesKeyboard()" (change)="onKeyboardToggle($event)" /> Keyboard <span class="suffix">-K</span></label>
+            @if (formFactor() !== 'AIO') {
+              <label class="check"><input type="checkbox" [checked]="includesMonitor()" (change)="onMonitorToggle($event)" /> Monitor <span class="suffix">-MON</span></label>
+            }
+          </div>
+          <p class="hint">Date of purchase, brand, model, and serial number follow this asset.</p>
+        </fieldset>
+      }
+      @if (deletePrompt()) {
+        <div class="delete-prompt span-2">
+          <p>{{ deletePrompt() }}</p>
+          <div class="form-actions">
+            <button class="btn-plain" type="button" (click)="keepLinked()">Keep</button>
+            <button class="btn" type="button" (click)="confirmDelete()">Delete</button>
+          </div>
+        </div>
+      }
+      <div class="form-actions">
+        <button class="btn-plain" type="button" (click)="closeEdit()">Cancel</button>
+        <button class="btn" type="submit" [disabled]="saving() || !!deletePrompt()">Save</button>
+      </div>
+    </form>
+  </app-modal>
+
+  <app-modal [open]="showUnretire()" title="Unretire asset" (closed)="showUnretire.set(false)">
+    @if (error()) {
+      <p class="notice">{{ error() }}</p>
+    }
+    <form class="form-grid" (ngSubmit)="unretire()">
+      <p class="span-2 meta">The asset returns to inventory. The previous accountability stays closed.</p>
+      <label class="lbl span-2">Status
+        <select class="field" name="unretireStatus" [ngModel]="unretireStatus()" (ngModelChange)="unretireStatus.set($event)">
+          <option value="IN_SERVICE">In service</option>
+          <option value="IN_STORAGE">In storage</option>
+        </select>
+      </label>
+      <div class="form-actions">
+        <button class="btn-plain" type="button" (click)="showUnretire.set(false)">Cancel</button>
+        <button class="btn" type="submit" [disabled]="saving()">Unretire</button>
+      </div>
+    </form>
+  </app-modal>
+
+  <app-modal [open]="showAssign()" title="Assign asset" (closed)="showAssign.set(false)">
+    @if (error()) {
+      <p class="notice">{{ error() }}</p>
+    }
+    <form class="form-grid" (ngSubmit)="assign()">
+      <label class="lbl span-2">Find employee
+        <input class="field" name="employeeQuery" [ngModel]="employeeQuery()" (ngModelChange)="employeeQuery.set($event)" (keydown.enter)="$event.preventDefault(); loadEmployees()" />
+      </label>
+      <div class="form-actions">
+        <button class="btn-plain" type="button" (click)="loadEmployees()">Search</button>
+      </div>
+      <label class="lbl span-2">Employee
+        <select class="field" name="employeeNo" [ngModel]="employeeNo()" (ngModelChange)="employeeNo.set($event)">
+          <option value="">Select employee</option>
+          @for (person of employees(); track person.employeeNo) {
+            <option [value]="person.employeeNo">{{ person.employeeNo }} — {{ person.name }}{{ person.department ? ' · ' + person.department : '' }}</option>
+          }
+        </select>
+      </label>
+      <p class="span-2 meta">Employees are read from the RFID system. The asset department becomes this employee's department. Assignment history stays on this system.</p>
+      <label class="lbl span-2">Reason
+        <input class="field" name="reason" [ngModel]="reason()" (ngModelChange)="reason.set($event)" />
+      </label>
+      <div class="form-actions">
+        <button class="btn-plain" type="button" (click)="showAssign.set(false)">Cancel</button>
+        <button class="btn" type="submit">Assign</button>
+      </div>
+    </form>
+  </app-modal>
+
+  <app-modal [open]="showRelease()" title="Release accountability" (closed)="showRelease.set(false)">
+    @if (error()) {
+      <p class="notice">{{ error() }}</p>
+    }
+    <form class="form-grid" (ngSubmit)="releaseActive()">
+      <label class="lbl span-2">Reason
+        <input class="field" name="releaseReason" [ngModel]="reason()" (ngModelChange)="reason.set($event)" />
+      </label>
+      <div class="form-actions">
+        <button class="btn-plain" type="button" (click)="showRelease.set(false)">Cancel</button>
+        <button class="btn" type="submit">Release</button>
+      </div>
+    </form>
+  </app-modal>
+
+  <app-modal [open]="showRetire()" title="Retire asset" (closed)="showRetire.set(false)">
+    @if (error()) {
+      <p class="notice">{{ error() }}</p>
+    }
+    <form class="form-grid" (ngSubmit)="retire()">
+      <label class="lbl span-2">Reason
+        <input class="field" name="retireReason" [ngModel]="reason()" (ngModelChange)="reason.set($event)" />
+      </label>
+      <div class="form-actions">
+        <button class="btn-plain" type="button" (click)="showRetire.set(false)">Cancel</button>
+        <button class="btn" type="submit">Retire</button>
+      </div>
+    </form>
+  </app-modal>
+}

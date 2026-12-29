@@ -1,0 +1,89 @@
+<div class="page-head">
+  <h1>Recommendations</h1>
+  <button class="btn" type="button" (click)="showCreate.set(true)">New draft</button>
+</div>
+
+@if (message()) {
+  <p class="notice-ok">{{ message() }}</p>
+}
+@if (error() && !showCreate()) {
+  <p class="notice">{{ error() }}</p>
+}
+
+<div class="sheet">
+  <table class="data">
+    <thead>
+      <tr>
+        <th>Number</th>
+        <th>Status</th>
+        <th>Department</th>
+        <th>Purpose</th>
+        <th>Assets</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (item of items(); track item.id) {
+        <tr>
+          <td>{{ item.recommendationNo }}<div class="meta">{{ formatWhen(item.createdAt) }}</div></td>
+          <td>{{ statusLabel(item.status) }}</td>
+          <td>{{ item.departmentName }}</td>
+          <td>{{ item.purpose }}</td>
+          <td>
+            @for (line of item.lines; track line.id) {
+              <div>{{ line.assetTag }} — {{ line.description }}</div>
+            }
+          </td>
+          <td>
+            @if (item.status === 'DRAFT') {
+              <button class="linkish" type="button" (click)="issue(item)">Issue</button>
+            }
+            <button class="linkish" style="margin-left: 10px" type="button" (click)="download(item)">PDF</button>
+          </td>
+        </tr>
+      } @empty {
+        <tr><td colspan="6">No recommendations yet.</td></tr>
+      }
+    </tbody>
+  </table>
+</div>
+
+<app-modal [open]="showCreate()" title="New recommendation" (closed)="showCreate.set(false)">
+  @if (error()) {
+    <p class="notice">{{ error() }}</p>
+  }
+  <form class="form-grid" (ngSubmit)="create()">
+    <label class="lbl span-2">Purpose
+      <textarea class="field" rows="3" name="purpose" [ngModel]="purpose()" (ngModelChange)="purpose.set($event)"></textarea>
+    </label>
+    <label class="lbl">Department
+      <select class="field" name="departmentId" [ngModel]="departmentId()" (ngModelChange)="departmentId.set($event)">
+        <option value="">Select</option>
+        @for (department of departments(); track department.id) {
+          <option [value]="department.id">{{ department.name }}</option>
+        }
+      </select>
+    </label>
+    <label class="lbl">Recommended accountability
+      <select class="field" name="personnelId" [ngModel]="personnelId()" (ngModelChange)="personnelId.set($event)">
+        <option value="">None</option>
+        @for (person of personnel(); track person.id) {
+          <option [value]="person.id">{{ person.employeeNo }} — {{ person.name }}</option>
+        }
+      </select>
+    </label>
+    <label class="lbl">Asset
+      <select class="field" name="assetId" [ngModel]="assetId()" (ngModelChange)="assetId.set($event)">
+        <option value="">Select</option>
+        @for (asset of assets(); track asset.id) {
+          <option [value]="asset.id">{{ asset.assetTag }} — {{ asset.description }}</option>
+        }
+      </select>
+    </label>
+    <label class="lbl">Line remarks<input class="field" name="remarks" [ngModel]="remarks()" (ngModelChange)="remarks.set($event)" /></label>
+    <div class="form-actions">
+      <button class="btn-plain" type="button" (click)="showCreate.set(false)">Cancel</button>
+      <button class="btn" type="submit">Save draft</button>
+    </div>
+  </form>
+</app-modal>

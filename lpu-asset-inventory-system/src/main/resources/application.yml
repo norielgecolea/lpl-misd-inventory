@@ -1,0 +1,58 @@
+server:
+  port: 8080
+  servlet:
+    context-path: /asset-inventory
+
+spring:
+  application:
+    name: lpu-asset-inventory-system
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/asset_inventory}
+    username: ${SPRING_DATASOURCE_USERNAME:postgres}
+    password: ${SPRING_DATASOURCE_PASSWORD:postgres}
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      maximum-pool-size: 10
+      minimum-idle: 2
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+        jdbc:
+          time_zone: UTC
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+  jackson:
+    serialization:
+      write-dates-as-timestamps: false
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 6MB
+
+app:
+  zone: ${APP_ZONE:Asia/Manila}
+  jwt:
+    secret: ${APP_JWT_SECRET:dev-only-change-this-secret-key-32b}
+    expiration-ms: ${APP_JWT_EXPIRATION_MS:28800000}
+  seed:
+    admin-username: ${APP_ADMIN_USERNAME:admin}
+    admin-password: ${APP_ADMIN_PASSWORD:ChangeMe123!}
+  directory:
+    base-url: ${APP_DIRECTORY_BASE_URL:}
+    api-key: ${APP_DIRECTORY_API_KEY:}
+    page-size: ${APP_DIRECTORY_PAGE_SIZE:500}
+  # RFID attendance Postgres. Read-only, and only contacted while assigning.
+  gate-attendance:
+    db-host: ${GATE_ATTENDANCE_DB_HOST:}
+    db-port: ${GATE_ATTENDANCE_DB_PORT:5432}
+    db-name: ${GATE_ATTENDANCE_DB_NAME:postgres}
+    db-username: ${GATE_ATTENDANCE_DB_USER:postgres}
+    db-password: ${GATE_ATTENDANCE_DB_PASSWORD:}
+
+logging:
+  config: classpath:log4j2.xml

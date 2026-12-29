@@ -1,0 +1,15 @@
+.metadata/
+target/
+*.log
+.env
+
+frontend/node_modules/
+frontend/dist/
+frontend/.angular/
+
+data/postgres-data/
+data/tomcat/logs/*
+!data/tomcat/logs/.gitkeep
+data/tomcat/webapps/*.war
+data/web/certs/*
+!data/web/certs/.gitkeep

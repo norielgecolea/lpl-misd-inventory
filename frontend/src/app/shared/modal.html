@@ -1,0 +1,20 @@
+@if (open()) {
+  <div class="modal-backdrop" (click)="closed.emit()">
+    <div
+      class="modal-panel"
+      [class.wide]="wide()"
+      role="dialog"
+      aria-modal="true"
+      [attr.aria-label]="title()"
+      (click)="$event.stopPropagation()"
+    >
+      <div class="modal-title">
+        <h2>{{ title() }}</h2>
+        <button class="modal-x" type="button" (click)="closed.emit()">Close</button>
+      </div>
+      <div class="modal-body">
+        <ng-content />
+      </div>
+    </div>
+  </div>
+}

@@ -1,0 +1,73 @@
+<div class="page-head">
+  <h1>Dashboard</h1>
+</div>
+
+@if (error()) {
+  <p class="notice">{{ error() }}</p>
+}
+
+@if (summary(); as data) {
+  @if (data.nearingEndOfLife.length) {
+    <section class="life-warning">
+      <h2>Nearing end of life</h2>
+      <p>Useful life is 5 years from the date of purchase. These assets reach that date within the next year.</p>
+      <div class="sheet">
+        <table class="data">
+          <thead>
+            <tr>
+              <th>Asset tag</th>
+              <th>Description</th>
+              <th>Department</th>
+              <th>Date of purchase</th>
+              <th>End of life</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (asset of data.nearingEndOfLife; track asset.id) {
+              <tr>
+                <td><a [routerLink]="['/assets', asset.id]">{{ asset.assetTag }}</a></td>
+                <td>{{ asset.description }}</td>
+                <td>{{ asset.departmentName }}</td>
+                <td>{{ formatDate(asset.acquiredOn) }}</td>
+                <td>{{ formatDate(asset.endOfLife) }}{{ asset.past ? ' · Past' : '' }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+  }
+  <div class="stats">
+    <div><span>Assets</span><strong>{{ data.totalAssets }}</strong></div>
+    <div><span>Assigned</span><strong>{{ data.assigned }}</strong></div>
+    <div><span>Unassigned</span><strong>{{ data.unassigned }}</strong></div>
+    <div><span>Retired</span><strong>{{ data.retired }}</strong></div>
+  </div>
+
+  <div class="split">
+    <section class="sheet">
+      <table class="data">
+        <thead><tr><th>Category</th><th>Active</th></tr></thead>
+        <tbody>
+          @for (item of data.byCategory; track item.key) {
+            <tr><td>{{ categoryLabel(item.label) }}</td><td>{{ item.count }}</td></tr>
+          } @empty {
+            <tr><td colspan="2">No active assets.</td></tr>
+          }
+        </tbody>
+      </table>
+    </section>
+    <section class="sheet">
+      <table class="data">
+        <thead><tr><th>Department</th><th>Active</th></tr></thead>
+        <tbody>
+          @for (item of data.byDepartment; track item.key) {
+            <tr><td>{{ item.label }}</td><td>{{ item.count }}</td></tr>
+          } @empty {
+            <tr><td colspan="2">No active assets.</td></tr>
+          }
+        </tbody>
+      </table>
+    </section>
+  </div>
+}

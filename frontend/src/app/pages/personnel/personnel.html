@@ -1,0 +1,187 @@
+<div class="page-head">
+  <h1>Employees</h1>
+  @if (auth.isAdmin()) {
+    <div class="page-actions">
+      <button class="btn-plain" type="button" (click)="sync()">Sync directory</button>
+      <button class="btn-plain" type="button" (click)="showImport.set(true)">Import</button>
+      <button class="btn" type="button" (click)="showCreate.set(true)">Add employee</button>
+    </div>
+  }
+</div>
+
+@if (message()) {
+  <p class="notice-ok">{{ message() }}</p>
+}
+@if (error() && !showCreate() && !showImport() && !employeeView() && !departmentView()) {
+  <p class="notice">{{ error() }}</p>
+}
+
+<form class="toolbar" (ngSubmit)="load()">
+  <input class="field" name="query" placeholder="Name or employee ID" [ngModel]="query()" (ngModelChange)="query.set($event)" />
+  <button class="btn" type="submit">Search</button>
+</form>
+
+<div class="sheet">
+  <table class="data">
+    <thead>
+      <tr>
+        <th>Employee ID</th>
+        <th>Name</th>
+        <th>Department</th>
+        <th>Source</th>
+        <th>Status</th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (person of people(); track person.id) {
+        <tr>
+          <td>{{ person.employeeNo }}</td>
+          <td><button class="text-link" type="button" (click)="openEmployee(person)">{{ person.name }}</button></td>
+          <td>
+            @if (person.departmentId) {
+              <button class="text-link" type="button" (click)="openDepartment(person)">{{ person.departmentName }}</button>
+            } @else {
+              —
+            }
+          </td>
+          <td>{{ person.source }}</td>
+          <td>{{ person.deleted ? 'Removed' : person.active ? 'Active' : 'Inactive' }}</td>
+        </tr>
+      } @empty {
+        <tr><td colspan="5">No employees.</td></tr>
+      }
+    </tbody>
+  </table>
+</div>
+
+<app-modal [open]="!!employeeView()" [title]="employeeView()?.name || 'Employee'" [wide]="true" (closed)="closeEmployee()">
+  @if (employeeView(); as employee) {
+    @if (modalError()) {
+      <p class="notice">{{ modalError() }}</p>
+    }
+    @if (modalMessage()) {
+      <p class="notice-ok">{{ modalMessage() }}</p>
+    }
+    <p class="meta">{{ employee.employeeNo }}{{ employee.departmentName ? ' · ' + employee.departmentName : '' }}</p>
+    <div class="sheet">
+      <table class="data">
+        <thead>
+          <tr>
+            <th>Asset tag</th>
+            <th>Description</th>
+            <th>Category</th>
+            <th>Assigned</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (asset of employee.assets; track asset.assignmentId) {
+            <tr>
+              <td><a [routerLink]="['/assets', asset.assetId]">{{ asset.assetTag }}</a></td>
+              <td>{{ asset.description }}</td>
+              <td>{{ categoryLabel(asset.category) }}</td>
+              <td>{{ formatWhen(asset.assignedAt) }}</td>
+            </tr>
+          } @empty {
+            <tr><td colspan="4">No assets assigned.</td></tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <form class="assign-block" (ngSubmit)="assignAsset()">
+      <h3>Assign an asset</h3>
+      <div class="assign-bar">
+        <input class="field" name="assetQuery" placeholder="Tag or description" [ngModel]="assetQuery()" (ngModelChange)="assetQuery.set($event)" (keydown.enter)="$event.preventDefault(); searchAssets()" />
+        <button class="btn btn-plain" type="button" (click)="searchAssets()">Search</button>
+      </div>
+      <div class="assign-bar">
+        <select class="field" name="assetId" [ngModel]="assetId()" (ngModelChange)="assetId.set($event)">
+          <option value="">Select asset</option>
+          @for (asset of assetChoices(); track asset.id) {
+            <option [value]="asset.id">{{ asset.assetTag }} — {{ asset.description }}{{ asset.custodianName ? ' · ' + asset.custodianName : '' }}</option>
+          }
+        </select>
+        <button class="btn" type="submit" [disabled]="assigning() || !assetId()">Assign</button>
+      </div>
+      <p class="meta">The asset department becomes this employee’s department. An asset already held by someone else moves to this employee.</p>
+    </form>
+  }
+</app-modal>
+
+<app-modal [open]="!!departmentView()" [title]="departmentView()?.departmentName || 'Department'" [wide]="true" (closed)="closeDepartment()">
+  @if (departmentView(); as department) {
+    <p class="meta">{{ department.employees.length }} {{ department.employees.length === 1 ? 'employee' : 'employees' }}</p>
+    @if (!department.employees.length) {
+      <p class="meta">No employees in this department.</p>
+    } @else {
+      <div class="sheet">
+        <table class="data">
+          <thead>
+            <tr>
+              <th>Employee</th>
+              <th>Assets</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (employee of department.employees; track employee.personnelId) {
+              <tr>
+                <td>
+                  <button class="text-link" type="button" (click)="openEmployeeById(employee.personnelId)">{{ employee.name }}</button>
+                  <div class="meta">{{ employee.employeeNo }}</div>
+                </td>
+                <td>
+                  @if (employee.assets.length) {
+                    <ul class="asset-lines">
+                      @for (asset of employee.assets; track asset.assignmentId) {
+                        <li>
+                          <a [routerLink]="['/assets', asset.assetId]">{{ asset.assetTag }}</a>
+                          <span>{{ asset.description }}</span>
+                          <span class="meta">{{ categoryLabel(asset.category) }}</span>
+                        </li>
+                      }
+                    </ul>
+                  } @else {
+                    <span class="meta">No assets assigned.</span>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  }
+</app-modal>
+
+<app-modal [open]="showCreate()" title="Add local employee" (closed)="showCreate.set(false)">
+  @if (error()) {
+    <p class="notice">{{ error() }}</p>
+  }
+  <form class="form-grid" (ngSubmit)="create()">
+    <label class="lbl">Employee ID<input class="field" name="employeeNo" [ngModel]="employeeNo()" (ngModelChange)="employeeNo.set($event)" /></label>
+    <label class="lbl">Name<input class="field" name="name" [ngModel]="name()" (ngModelChange)="name.set($event)" /></label>
+    <label class="lbl">Department
+      <select class="field" name="departmentId" [ngModel]="departmentId()" (ngModelChange)="departmentId.set($event)">
+        <option value="">None</option>
+        @for (department of departments(); track department.id) {
+          <option [value]="department.id">{{ department.name }}</option>
+        }
+      </select>
+    </label>
+    <label class="lbl">Position<input class="field" name="position" [ngModel]="position()" (ngModelChange)="position.set($event)" /></label>
+    <label class="lbl span-2">Email<input class="field" name="email" [ngModel]="email()" (ngModelChange)="email.set($event)" /></label>
+    <div class="form-actions">
+      <button class="btn-plain" type="button" (click)="showCreate.set(false)">Cancel</button>
+      <button class="btn" type="submit">Save</button>
+    </div>
+  </form>
+</app-modal>
+
+<app-modal [open]="showImport()" title="Import employees" (closed)="showImport.set(false)">
+  @if (error()) {
+    <p class="notice">{{ error() }}</p>
+  }
+  <label class="lbl">CSV or Excel
+    <input class="field" type="file" accept=".csv,.xlsx,.xls" (change)="importFile($event)" />
+  </label>
+  <p class="meta">Columns: employee ID, name, and optionally department, position, email.</p>
+</app-modal>
