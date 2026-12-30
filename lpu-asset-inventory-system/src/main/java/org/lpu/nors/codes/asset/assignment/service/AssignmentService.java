@@ -27,6 +27,7 @@ import org.lpu.nors.codes.asset.organization.model.Department;
 import org.lpu.nors.codes.asset.organization.service.DepartmentService;
 import org.lpu.nors.codes.asset.personnel.model.Personnel;
 import org.lpu.nors.codes.asset.personnel.repository.PersonnelRepository;
+import org.lpu.nors.codes.asset.lifecycle.service.LifecycleService;
 import org.lpu.nors.codes.asset.personnel.service.DirectoryPersonnelStore;
 import org.lpu.nors.codes.asset.personnel.service.RfidEmployeeDirectory;
 import org.lpu.nors.codes.asset.security.AuthenticatedUser;
@@ -46,6 +47,7 @@ public class AssignmentService {
     private final UserAccountRepository userAccountRepository;
     private final AuditService auditService;
     private final DepartmentService departmentService;
+    private final LifecycleService lifecycleService;
 
     public AssignmentService(
             AssetAssignmentRepository assignmentRepository,
@@ -55,7 +57,8 @@ public class AssignmentService {
             DirectoryPersonnelStore directoryPersonnel,
             UserAccountRepository userAccountRepository,
             AuditService auditService,
-            DepartmentService departmentService
+            DepartmentService departmentService,
+            LifecycleService lifecycleService
     ) {
         this.assignmentRepository = assignmentRepository;
         this.assetRepository = assetRepository;
@@ -65,6 +68,7 @@ public class AssignmentService {
         this.userAccountRepository = userAccountRepository;
         this.auditService = auditService;
         this.departmentService = departmentService;
+        this.lifecycleService = lifecycleService;
     }
 
     @Transactional(readOnly = true)
@@ -102,8 +106,8 @@ public class AssignmentService {
     @Transactional
     public AssignmentResponse assign(UUID assetId, AssignAssetRequest request, AuthenticatedUser actor) {
         Asset asset = requireAsset(assetId);
-        if (asset.getStatus() == AssetStatus.RETIRED) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Retired assets cannot be assigned");
+        if (asset.getStatus().blocksAssignment()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "This asset cannot be assigned in its current status");
         }
         Personnel personnel = resolvePersonnel(request);
         if (!personnel.isActive() || personnel.isDeleted()) {
@@ -123,6 +127,9 @@ public class AssignmentService {
             assignmentRepository.saveAndFlush(current);
         }
         asset.setDepartment(personnel.getDepartment());
+        if (asset.getStatus() == AssetStatus.IN_STOCK) {
+            asset.setStatus(AssetStatus.IN_SERVICE);
+        }
         assetRepository.saveAndFlush(asset);
         AssetAssignment created = new AssetAssignment();
         created.setAsset(asset);
@@ -131,6 +138,9 @@ public class AssignmentService {
         created.setAssignedAt(Instant.now());
         assignmentRepository.saveAndFlush(created);
         String action = current == null ? "ASSIGN_ASSET" : "TRANSFER_ASSET";
+        lifecycleService.record(asset, actor, current == null ? "ASSIGNED" : "TRANSFERRED",
+                asset.getStatus(), asset.getStatus(),
+                personnel.getEmployeeNo() + " " + personnel.getName());
         auditService.record(actor, action, "ASSET", asset.getId(),
                 asset.getAssetTag() + " -> " + personnel.getEmployeeNo()
                         + " (" + personnel.getDepartment().getName() + ")"
@@ -149,6 +159,9 @@ public class AssignmentService {
         String reason = Texts.trimToNull(request == null ? null : request.reason());
         close(assignment, processor, reason == null ? "Released" : reason);
         assignmentRepository.saveAndFlush(assignment);
+        lifecycleService.record(assignment.getAsset(), actor, "RELEASED",
+                assignment.getAsset().getStatus(), assignment.getAsset().getStatus(),
+                assignment.getPersonnel().getEmployeeNo());
         auditService.record(actor, "RELEASE_ASSET", "ASSET", assignment.getAsset().getId(),
                 assignment.getAsset().getAssetTag() + " released from " + assignment.getPersonnel().getEmployeeNo());
         return AssignmentResponse.from(assignment);

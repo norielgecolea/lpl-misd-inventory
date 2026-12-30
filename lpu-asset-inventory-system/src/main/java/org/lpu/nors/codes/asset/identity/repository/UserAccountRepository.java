@@ -13,4 +13,6 @@ public interface UserAccountRepository extends JpaRepository<UserAccount, UUID> 
     boolean existsByUsernameIgnoreCase(String username);
 
     long countByRoleAndActiveTrue(Role role);
+
+    java.util.List<UserAccount> findByActiveTrue();
 }

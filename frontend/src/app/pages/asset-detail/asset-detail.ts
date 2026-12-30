@@ -5,7 +5,7 @@ import { firstValueFrom } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
 import { InventoryApi } from '../../core/inventory-api.service';
 import { ASSET_CATEGORIES, categoryLabel, errorMessage, formatDate, formatWhen, formFactorLabel, statusLabel } from '../../core/format';
-import { Asset, Assignment, Department, DirectoryEmployee } from '../../core/models';
+import { Asset, Assignment, Department, DirectoryEmployee, LifecycleEvent, Location, MaintenanceRecord } from '../../core/models';
 import { Modal } from '../../shared/modal';
 
 @Component({
@@ -16,6 +16,9 @@ import { Modal } from '../../shared/modal';
 export class AssetDetail {
   protected readonly asset = signal<Asset | null>(null);
   protected readonly history = signal<Assignment[]>([]);
+  protected readonly timeline = signal<LifecycleEvent[]>([]);
+  protected readonly repairs = signal<MaintenanceRecord[]>([]);
+  protected readonly locations = signal<Location[]>([]);
   protected readonly employees = signal<DirectoryEmployee[]>([]);
   protected readonly employeeQuery = signal('');
   protected readonly departments = signal<Department[]>([]);
@@ -36,12 +39,20 @@ export class AssetDetail {
   protected readonly showAssign = signal(false);
   protected readonly showRelease = signal(false);
   protected readonly showRetire = signal(false);
+  protected readonly showRepair = signal(false);
+  protected readonly repairKind = signal('CORRECTIVE');
+  protected readonly repairSummary = signal('');
+  protected readonly disposalMethod = signal('SCRAP');
 
   protected readonly assetTag = signal('');
   protected readonly description = signal('');
   protected readonly category = signal('COMPUTER');
   protected readonly departmentId = signal('');
+  protected readonly locationId = signal('');
   protected readonly status = signal('IN_SERVICE');
+  protected readonly vendor = signal('');
+  protected readonly warrantyEnd = signal('');
+  protected readonly usefulLifeYears = signal('');
   protected readonly brand = signal('');
   protected readonly model = signal('');
   protected readonly serialNumber = signal('');
@@ -74,6 +85,10 @@ export class AssetDetail {
       next: (departments) => this.departments.set(departments),
       error: () => undefined,
     });
+    this.api.locations().subscribe({
+      next: (locations) => this.locations.set(locations),
+      error: () => undefined,
+    });
     void this.load(this.route.snapshot.paramMap.get('id') ?? '');
   }
 
@@ -86,7 +101,11 @@ export class AssetDetail {
     this.description.set(asset.description);
     this.category.set(asset.category);
     this.departmentId.set(asset.departmentId);
+    this.locationId.set(asset.locationId ?? '');
     this.status.set(asset.status);
+    this.vendor.set(asset.vendor ?? '');
+    this.warrantyEnd.set(asset.warrantyEnd ?? '');
+    this.usefulLifeYears.set(asset.usefulLifeYears ? String(asset.usefulLifeYears) : '');
     this.brand.set(asset.brand ?? '');
     this.model.set(asset.model ?? '');
     this.serialNumber.set(asset.serialNumber ?? '');
@@ -247,7 +266,11 @@ export class AssetDetail {
       model: this.model().trim() || null,
       serialNumber: this.serialNumber().trim() || null,
       departmentId: this.departmentId(),
+      locationId: this.locationId() || null,
       status: this.status(),
+      vendor: this.vendor().trim() || null,
+      warrantyEnd: this.warrantyEnd() || null,
+      usefulLifeYears: this.usefulLifeYears() ? Number(this.usefulLifeYears()) : null,
       acquiredOn: this.acquiredOn() || null,
       notes: this.notes().trim() || null,
     };
@@ -324,7 +347,7 @@ export class AssetDetail {
     this.saving.set(true);
     try {
       await firstValueFrom(this.api.unretireAsset(asset.id, this.unretireStatus()));
-      this.message.set('Asset returned to inventory. The previous accountability stays closed.');
+      this.message.set('Asset restored to inventory. The previous accountability stays closed.');
       this.showUnretire.set(false);
       await this.load(asset.id);
     } catch (err) {
@@ -397,12 +420,50 @@ export class AssetDetail {
     }
     this.error.set(null);
     try {
-      await firstValueFrom(this.api.retireAsset(asset.id, this.reason() || 'Retired'));
-      this.message.set('Asset retired. The record was kept.');
+      await firstValueFrom(this.api.requestDisposal(asset.id, {
+        reason: this.reason() || 'Disposal requested',
+        method: this.disposalMethod(),
+      }));
+      this.message.set('Disposal requested. A super administrator must approve and complete it.');
       this.showRetire.set(false);
       await this.load(asset.id);
     } catch (err) {
       this.error.set(errorMessage(err, 'Could not retire the asset.'));
+    }
+  }
+
+  protected async openRepair(): Promise<void> {
+    const asset = this.asset();
+    if (!asset || !this.repairSummary().trim()) {
+      return;
+    }
+    this.error.set(null);
+    try {
+      await firstValueFrom(this.api.openMaintenance({
+        assetId: asset.id,
+        kind: this.repairKind(),
+        summary: this.repairSummary().trim(),
+      }));
+      this.message.set('Maintenance opened. The asset is in repair.');
+      this.showRepair.set(false);
+      this.repairSummary.set('');
+      await this.load(asset.id);
+    } catch (err) {
+      this.error.set(errorMessage(err, 'Could not open maintenance.'));
+    }
+  }
+
+  protected async closeRepair(record: MaintenanceRecord): Promise<void> {
+    this.error.set(null);
+    try {
+      await firstValueFrom(this.api.updateMaintenance(record.id, { status: 'COMPLETED' }));
+      this.message.set('Maintenance completed. The previous status was restored.');
+      const asset = this.asset();
+      if (asset) {
+        await this.load(asset.id);
+      }
+    } catch (err) {
+      this.error.set(errorMessage(err, 'Could not complete maintenance.'));
     }
   }
 
@@ -411,12 +472,16 @@ export class AssetDetail {
       return;
     }
     try {
-      const [asset, history] = await Promise.all([
+      const [asset, history, timeline, repairs] = await Promise.all([
         firstValueFrom(this.api.asset(id)),
         firstValueFrom(this.api.assignments(id)),
+        firstValueFrom(this.api.lifecycle(id)),
+        firstValueFrom(this.api.assetMaintenance(id)),
       ]);
       this.asset.set(asset);
       this.history.set(history);
+      this.timeline.set(timeline);
+      this.repairs.set(repairs);
     } catch (err) {
       this.error.set(errorMessage(err, 'Could not load the asset.'));
     }

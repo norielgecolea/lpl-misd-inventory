@@ -10,9 +10,15 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToOne;
 import jakarta.persistence.Table;
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.HashMap;
+import java.util.Map;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 import org.lpu.nors.codes.asset.common.TimestampedEntity;
+import org.lpu.nors.codes.asset.location.model.Location;
 import org.lpu.nors.codes.asset.organization.model.Department;
 
 @Entity
@@ -23,8 +29,16 @@ public class Asset extends TimestampedEntity {
     private String assetTag;
 
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 30)
+    @Column(nullable = false, length = 40)
     private AssetCategory category;
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "asset_type_id", nullable = false)
+    private AssetType assetType;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "location_id")
+    private Location location;
 
     @Column(nullable = false, length = 300)
     private String description;
@@ -54,6 +68,35 @@ public class Asset extends TimestampedEntity {
 
     @Column(name = "retired_at")
     private Instant retiredAt;
+
+    @Column(length = 150)
+    private String vendor;
+
+    @Column(name = "purchase_order", length = 80)
+    private String purchaseOrder;
+
+    @Column(name = "purchase_cost", precision = 12, scale = 2)
+    private BigDecimal purchaseCost;
+
+    @Column(name = "warranty_start")
+    private LocalDate warrantyStart;
+
+    @Column(name = "warranty_end")
+    private LocalDate warrantyEnd;
+
+    @Column(name = "useful_life_years")
+    private Integer usefulLifeYears;
+
+    @Column(name = "eol_on")
+    private LocalDate eolOn;
+
+    @Enumerated(EnumType.STRING)
+    @Column(length = 20)
+    private AssetCondition condition;
+
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "technical_details", nullable = false, columnDefinition = "jsonb")
+    private Map<String, String> technicalDetails = new HashMap<>();
 
     @OneToOne(mappedBy = "asset", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
     private ComputerSpecification specification;
@@ -152,5 +195,93 @@ public class Asset extends TimestampedEntity {
 
     public void setSpecification(ComputerSpecification specification) {
         this.specification = specification;
+    }
+
+    public AssetType getAssetType() {
+        return assetType;
+    }
+
+    public void setAssetType(AssetType assetType) {
+        this.assetType = assetType;
+    }
+
+    public Location getLocation() {
+        return location;
+    }
+
+    public void setLocation(Location location) {
+        this.location = location;
+    }
+
+    public String getVendor() {
+        return vendor;
+    }
+
+    public void setVendor(String vendor) {
+        this.vendor = vendor;
+    }
+
+    public String getPurchaseOrder() {
+        return purchaseOrder;
+    }
+
+    public void setPurchaseOrder(String purchaseOrder) {
+        this.purchaseOrder = purchaseOrder;
+    }
+
+    public BigDecimal getPurchaseCost() {
+        return purchaseCost;
+    }
+
+    public void setPurchaseCost(BigDecimal purchaseCost) {
+        this.purchaseCost = purchaseCost;
+    }
+
+    public LocalDate getWarrantyStart() {
+        return warrantyStart;
+    }
+
+    public void setWarrantyStart(LocalDate warrantyStart) {
+        this.warrantyStart = warrantyStart;
+    }
+
+    public LocalDate getWarrantyEnd() {
+        return warrantyEnd;
+    }
+
+    public void setWarrantyEnd(LocalDate warrantyEnd) {
+        this.warrantyEnd = warrantyEnd;
+    }
+
+    public Integer getUsefulLifeYears() {
+        return usefulLifeYears;
+    }
+
+    public void setUsefulLifeYears(Integer usefulLifeYears) {
+        this.usefulLifeYears = usefulLifeYears;
+    }
+
+    public LocalDate getEolOn() {
+        return eolOn;
+    }
+
+    public void setEolOn(LocalDate eolOn) {
+        this.eolOn = eolOn;
+    }
+
+    public AssetCondition getCondition() {
+        return condition;
+    }
+
+    public void setCondition(AssetCondition condition) {
+        this.condition = condition;
+    }
+
+    public Map<String, String> getTechnicalDetails() {
+        return technicalDetails;
+    }
+
+    public void setTechnicalDetails(Map<String, String> technicalDetails) {
+        this.technicalDetails = technicalDetails == null ? new HashMap<>() : technicalDetails;
     }
 }

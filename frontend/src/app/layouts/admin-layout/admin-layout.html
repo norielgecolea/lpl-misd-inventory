@@ -2,17 +2,29 @@
   <aside class="sidebar">
     <div class="brand-block">
       <div class="brand-mark">Lyceum of the Philippines University</div>
-      <div class="brand-name">Asset Inventory</div>
+      <div class="brand-name">IT Inventory</div>
     </div>
     <nav class="sidenav">
+      <div class="nav-group">Overview</div>
       <a routerLink="/dashboard" routerLinkActive="is-active">Dashboard</a>
+      <a routerLink="/notifications" routerLinkActive="is-active">Notifications{{ unread() ? ' (' + unread() + ')' : '' }}</a>
+      <div class="nav-group">Inventory</div>
       <a routerLink="/assets" routerLinkActive="is-active">Assets</a>
+      <a routerLink="/locations" routerLinkActive="is-active">Locations</a>
+      <a routerLink="/asset-types" routerLinkActive="is-active">Asset types</a>
+      <div class="nav-group">Lifecycle</div>
+      <a routerLink="/maintenance" routerLinkActive="is-active">Maintenance</a>
+      <a routerLink="/disposals" routerLinkActive="is-active">Disposal</a>
+      <a routerLink="/end-of-life" routerLinkActive="is-active">End of life</a>
+      <div class="nav-group">Organization</div>
       <a routerLink="/personnel" routerLinkActive="is-active">Employees</a>
       <a routerLink="/departments" routerLinkActive="is-active">Departments</a>
       <a routerLink="/recommendations" routerLinkActive="is-active">Recommendations</a>
       @if (auth.isAdmin()) {
+        <div class="nav-group">Administration</div>
         <a routerLink="/users" routerLinkActive="is-active">Users</a>
         <a routerLink="/audit" routerLinkActive="is-active">Audit log</a>
+        <a routerLink="/notification-settings" routerLinkActive="is-active">Notification settings</a>
       }
     </nav>
     <div class="sidebar-foot">
@@ -22,9 +34,21 @@
     </div>
   </aside>
 
-  <main class="workspace">
-    <router-outlet />
-  </main>
+  <div class="workspace-wrap">
+    <header class="topbar">
+      <a class="bell" routerLink="/notifications" [attr.aria-label]="unread() ? 'Notifications, ' + unread() + ' unread' : 'Notifications'">
+        <svg class="bell-icon" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12 3a6 6 0 0 0-6 6v2.2c0 .7-.2 1.4-.6 2L4 16h16l-1.4-2.8c-.4-.6-.6-1.3-.6-2V9a6 6 0 0 0-6-6zm0 18a2.5 2.5 0 0 0 2.4-2H9.6A2.5 2.5 0 0 0 12 21z"/>
+        </svg>
+        @if (unread()) {
+          <span class="bell-count">{{ unread() }}</span>
+        }
+      </a>
+    </header>
+    <main class="workspace">
+      <router-outlet />
+    </main>
+  </div>
 </div>
 
 <app-modal [open]="showPassword()" title="Change password" (closed)="showPassword.set(false)">

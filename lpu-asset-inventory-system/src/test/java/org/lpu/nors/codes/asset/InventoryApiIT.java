@@ -174,13 +174,19 @@ class InventoryApiIT {
         assertSeparatePeripheral(withComputer, "PC-1-K", "KEYBOARD", computerId);
         assertSeparatePeripheral(withComputer, "PC-1-MON", "MONITOR", computerId);
 
-        mockMvc.perform(post("/api/assets/" + computerId + "/retire")
+        JsonNode disposal = json(mockMvc.perform(post("/api/assets/" + computerId + "/retire")
                         .header("Authorization", officer)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"reason":"Hold"}
                                 """))
-                .andExpect(status().isOk());
+                .andExpect(status().isOk())
+                .andReturn());
+        mockMvc.perform(post("/api/disposals/" + disposal.get("id").asText() + "/approve")
+                        .header("Authorization", officer)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isForbidden());
         mockMvc.perform(post("/api/assets/" + computerId + "/unretire")
                         .header("Authorization", officer)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -202,7 +208,15 @@ class InventoryApiIT {
                                   "specification":{"formFactor":"DESKTOP","processor":"i5"}
                                 }
                                 """.formatted(departmentId)))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isConflict());
+        mockMvc.perform(post("/api/disposals/" + disposal.get("id").asText() + "/approve")
+                        .header("Authorization", admin)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isOk());
+        mockMvc.perform(post("/api/disposals/" + disposal.get("id").asText() + "/complete")
+                        .header("Authorization", admin))
+                .andExpect(status().isOk());
         JsonNode restored = json(mockMvc.perform(post("/api/assets/" + computerId + "/unretire")
                         .header("Authorization", admin)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -579,6 +593,90 @@ class InventoryApiIT {
                 "select count(*) from asset_assignments where released_at is null",
                 Integer.class
         )).isEqualTo(1);
+
+        JsonNode types = json(mockMvc.perform(get("/api/asset-types").header("Authorization", officer))
+                .andExpect(status().isOk())
+                .andReturn());
+        assertThat(types.toString()).contains("SERVER", "SWITCH", "COMPUTER");
+
+        String locationId = json(mockMvc.perform(post("/api/locations")
+                        .header("Authorization", officer)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"building":"Main","room":"Server Room","active":true}
+                                """))
+                .andExpect(status().isCreated())
+                .andReturn()).get("id").asText();
+
+        JsonNode server = json(mockMvc.perform(post("/api/assets")
+                        .header("Authorization", officer)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "assetTag":"SRV-1",
+                                  "category":"SERVER",
+                                  "description":"Campus server",
+                                  "departmentId":"%s",
+                                  "locationId":"%s",
+                                  "status":"IN_STOCK",
+                                  "acquiredOn":"%s",
+                                  "warrantyEnd":"%s"
+                                }
+                                """.formatted(departmentId, locationId, LocalDate.now().minusYears(6), LocalDate.now().plusDays(20))))
+                .andExpect(status().isCreated())
+                .andReturn());
+        assertThat(server.get("assetTypeName").asText()).isEqualTo("Server");
+        assertThat(server.get("endOfLife").asText()).isEqualTo(LocalDate.now().minusYears(6).plusYears(7).toString());
+        String serverId = server.get("id").asText();
+
+        JsonNode maintenance = json(mockMvc.perform(post("/api/maintenance")
+                        .header("Authorization", officer)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"assetId":"%s","kind":"CORRECTIVE","summary":"Replace failed disk"}
+                                """.formatted(serverId)))
+                .andExpect(status().isCreated())
+                .andReturn());
+        JsonNode inRepair = json(mockMvc.perform(get("/api/assets/" + serverId).header("Authorization", officer))
+                .andExpect(status().isOk())
+                .andReturn());
+        assertThat(inRepair.get("status").asText()).isEqualTo("IN_REPAIR");
+        mockMvc.perform(patch("/api/maintenance/" + maintenance.get("id").asText())
+                        .header("Authorization", officer)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"status":"COMPLETED"}
+                                """))
+                .andExpect(status().isOk());
+        JsonNode repaired = json(mockMvc.perform(get("/api/assets/" + serverId).header("Authorization", officer))
+                .andExpect(status().isOk())
+                .andReturn());
+        assertThat(repaired.get("status").asText()).isEqualTo("IN_STOCK");
+
+        JsonNode timeline = json(mockMvc.perform(get("/api/assets/" + serverId + "/lifecycle")
+                        .header("Authorization", officer))
+                .andExpect(status().isOk())
+                .andReturn());
+        assertThat(timeline.toString()).contains("REGISTERED", "MAINTENANCE_OPENED", "MAINTENANCE_CLOSED");
+
+        mockMvc.perform(post("/api/notifications/scan").header("Authorization", officer))
+                .andExpect(status().isForbidden());
+        JsonNode firstScan = json(mockMvc.perform(post("/api/notifications/scan").header("Authorization", admin))
+                .andExpect(status().isOk())
+                .andReturn());
+        assertThat(firstScan.get("created").asInt()).isGreaterThan(0);
+        JsonNode secondScan = json(mockMvc.perform(post("/api/notifications/scan").header("Authorization", admin))
+                .andExpect(status().isOk())
+                .andReturn());
+        assertThat(secondScan.get("created").asInt()).isEqualTo(0);
+        JsonNode notices = json(mockMvc.perform(get("/api/notifications").header("Authorization", officer))
+                .andExpect(status().isOk())
+                .andReturn());
+        assertThat(notices.toString()).contains("SRV-1");
+        JsonNode unread = json(mockMvc.perform(get("/api/notifications/unread-count").header("Authorization", officer))
+                .andExpect(status().isOk())
+                .andReturn());
+        assertThat(unread.get("unread").asLong()).isGreaterThan(0);
     }
 
     private static void assertSeparatePeripheral(JsonNode page, String tag, String category, String computerId) {

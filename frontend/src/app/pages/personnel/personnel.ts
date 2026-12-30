@@ -118,7 +118,7 @@ export class PersonnelPage {
     this.modalError.set(null);
     try {
       const page = await firstValueFrom(this.api.assets({ q: this.assetQuery().trim() }));
-      this.assetChoices.set(page.records.filter((asset) => asset.status !== 'RETIRED'));
+      this.assetChoices.set(page.records.filter((asset) => asset.status !== 'DISPOSED' && asset.status !== 'PENDING_DISPOSAL' && asset.status !== 'LOST' && asset.status !== 'IN_REPAIR'));
       this.assetId.set('');
     } catch (err) {
       this.modalError.set(errorMessage(err, 'Could not load assets.'));

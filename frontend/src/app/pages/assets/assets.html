@@ -22,12 +22,46 @@
       }
     </select>
   </label>
-  <label class="lbl">Category
+  <label class="lbl">Location
+    <select class="field" name="locationId" [ngModel]="locationId()" (ngModelChange)="locationId.set($event)">
+      <option value="">All</option>
+      @for (location of locations(); track location.id) {
+        <option [value]="location.id">{{ location.label }}</option>
+      }
+    </select>
+  </label>
+  <label class="lbl">Type
     <select class="field" name="category" [ngModel]="category()" (ngModelChange)="category.set($event)">
       <option value="">All</option>
       @for (item of categories; track item) {
         <option [value]="item">{{ categoryLabel(item) }}</option>
       }
+    </select>
+  </label>
+  <label class="lbl">Group
+    <select class="field" name="assetGroup" [ngModel]="assetGroup()" (ngModelChange)="assetGroup.set($event)">
+      <option value="">All</option>
+      @for (item of groups; track item) {
+        <option [value]="item">{{ groupLabel(item) }}</option>
+      }
+    </select>
+  </label>
+  <label class="lbl">Status
+    <select class="field" name="status" [ngModel]="status()" (ngModelChange)="status.set($event)">
+      <option value="">All</option>
+      <option value="IN_SERVICE">In service</option>
+      <option value="IN_STOCK">In stock</option>
+      <option value="IN_REPAIR">In repair</option>
+      <option value="PENDING_DISPOSAL">Pending disposal</option>
+      <option value="DISPOSED">Disposed</option>
+      <option value="LOST">Lost</option>
+    </select>
+  </label>
+  <label class="lbl">Accountability
+    <select class="field" name="assigned" [ngModel]="assigned()" (ngModelChange)="assigned.set($event)">
+      <option value="">All</option>
+      <option value="true">Assigned</option>
+      <option value="false">Unassigned</option>
     </select>
   </label>
   <button class="btn" type="submit">Filter</button>
@@ -38,10 +72,12 @@
     <thead>
       <tr>
         <th>Tag</th>
-        <th>Category</th>
+        <th>Type</th>
         <th>Description</th>
         <th>Department</th>
+        <th>Location</th>
         <th>Purchased</th>
+        <th>End of life</th>
         <th>Accountability</th>
         <th>Status</th>
       </tr>
@@ -53,12 +89,14 @@
           <td>{{ categoryLabel(asset.category) }}</td>
           <td>{{ asset.description }}</td>
           <td>{{ asset.departmentName }}</td>
+          <td>{{ asset.locationLabel || '—' }}</td>
           <td>{{ formatDate(asset.acquiredOn) }}</td>
+          <td>{{ formatDate(asset.endOfLife) }}</td>
           <td>{{ asset.custodianName || 'Unassigned' }}</td>
           <td>{{ statusLabel(asset.status) }}</td>
         </tr>
       } @empty {
-        <tr><td colspan="7">No assets match this filter.</td></tr>
+        <tr><td colspan="9">No assets match this filter.</td></tr>
       }
     </tbody>
   </table>
@@ -70,7 +108,7 @@
   }
   <form class="form-grid register-form" (ngSubmit)="create()">
     <label class="lbl">Asset tag<input class="field" name="assetTag" [ngModel]="assetTag()" (ngModelChange)="assetTag.set($event)" /></label>
-    <label class="lbl">Category
+    <label class="lbl">Type
       <select class="field" name="formCategory" [ngModel]="formCategory()" (ngModelChange)="formCategory.set($event)">
         @for (item of categories; track item) {
           <option [value]="item">{{ categoryLabel(item) }}</option>
@@ -86,19 +124,32 @@
         }
       </select>
     </label>
+    <label class="lbl">Location
+      <select class="field" name="formLocation" [ngModel]="formLocation()" (ngModelChange)="formLocation.set($event)">
+        <option value="">None</option>
+        @for (location of locations(); track location.id) {
+          <option [value]="location.id">{{ location.label }}</option>
+        }
+      </select>
+    </label>
     <label class="lbl">Status
       <select class="field" name="formStatus" [ngModel]="formStatus()" (ngModelChange)="formStatus.set($event)">
         <option value="IN_SERVICE">In service</option>
-        <option value="IN_STORAGE">In storage</option>
+        <option value="IN_STOCK">In stock</option>
       </select>
     </label>
-    <p class="hint span-2">This department is kept until the asset is assigned. Assignment uses the employee's department.</p>
+    <p class="hint span-2">This department is kept until the asset is assigned. Assignment uses the employee's department from the RFID attendance records.</p>
     <label class="lbl">Date of purchase
       <input class="field" type="date" name="acquiredOn" [ngModel]="acquiredOn()" (ngModelChange)="acquiredOn.set($event)" />
+    </label>
+    <label class="lbl">Warranty end
+      <input class="field" type="date" name="warrantyEnd" [ngModel]="warrantyEnd()" (ngModelChange)="warrantyEnd.set($event)" />
     </label>
     <label class="lbl">Serial number<input class="field" name="serialNumber" [ngModel]="serialNumber()" (ngModelChange)="serialNumber.set($event)" /></label>
     <label class="lbl">Brand<input class="field" name="brand" [ngModel]="brand()" (ngModelChange)="brand.set($event)" /></label>
     <label class="lbl">Model<input class="field" name="model" [ngModel]="model()" (ngModelChange)="model.set($event)" /></label>
+    <label class="lbl">Vendor<input class="field" name="vendor" [ngModel]="vendor()" (ngModelChange)="vendor.set($event)" /></label>
+    <label class="lbl">Purchase order<input class="field" name="purchaseOrder" [ngModel]="purchaseOrder()" (ngModelChange)="purchaseOrder.set($event)" /></label>
     @if (formCategory() === 'COMPUTER') {
       <p class="section-label span-2">Computer</p>
       <label class="lbl">Form factor

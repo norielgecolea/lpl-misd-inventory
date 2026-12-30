@@ -3,11 +3,15 @@ package org.lpu.nors.codes.asset.inventory.controller;
 import jakarta.validation.Valid;
 import java.util.UUID;
 import org.lpu.nors.codes.asset.common.PageResponse;
+import org.lpu.nors.codes.asset.disposal.dto.DisposalDtos.DisposalRequestBody;
+import org.lpu.nors.codes.asset.disposal.dto.DisposalDtos.DisposalResponse;
+import org.lpu.nors.codes.asset.disposal.service.DisposalService;
 import org.lpu.nors.codes.asset.inventory.dto.AssetDtos.AssetRequest;
 import org.lpu.nors.codes.asset.inventory.dto.AssetDtos.AssetResponse;
 import org.lpu.nors.codes.asset.inventory.dto.AssetDtos.RetireAssetRequest;
 import org.lpu.nors.codes.asset.inventory.dto.AssetDtos.UnretireAssetRequest;
 import org.lpu.nors.codes.asset.inventory.model.AssetCategory;
+import org.lpu.nors.codes.asset.inventory.model.AssetGroup;
 import org.lpu.nors.codes.asset.inventory.model.AssetStatus;
 import org.lpu.nors.codes.asset.inventory.service.AssetService;
 import org.lpu.nors.codes.asset.security.CurrentUser;
@@ -27,21 +31,31 @@ import org.springframework.web.bind.annotation.RestController;
 public class AssetController {
 
     private final AssetService assetService;
+    private final DisposalService disposalService;
 
-    public AssetController(AssetService assetService) {
+    public AssetController(AssetService assetService, DisposalService disposalService) {
         this.assetService = assetService;
+        this.disposalService = disposalService;
     }
 
     @GetMapping
     public PageResponse<AssetResponse> list(
             @RequestParam(required = false) String q,
             @RequestParam(required = false) UUID departmentId,
+            @RequestParam(required = false) UUID locationId,
             @RequestParam(required = false) AssetCategory category,
+            @RequestParam(required = false) AssetGroup assetGroup,
             @RequestParam(required = false) AssetStatus status,
+            @RequestParam(required = false) Boolean assigned,
+            @RequestParam(required = false) Integer warrantyWithinDays,
+            @RequestParam(required = false) Integer eolWithinDays,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "50") int size
     ) {
-        return assetService.list(q, departmentId, category, status, page, size);
+        return assetService.list(
+                q, departmentId, locationId, category, assetGroup, status, assigned,
+                warrantyWithinDays, eolWithinDays, page, size
+        );
     }
 
     @GetMapping("/{id}")
@@ -61,8 +75,11 @@ public class AssetController {
     }
 
     @PostMapping("/{id}/retire")
-    public AssetResponse retire(@PathVariable UUID id, @RequestBody(required = false) RetireAssetRequest request) {
-        return assetService.retire(id, request, CurrentUser.require());
+    public DisposalResponse retire(@PathVariable UUID id, @RequestBody(required = false) RetireAssetRequest request) {
+        String reason = request == null || request.reason() == null || request.reason().isBlank()
+                ? "Retired"
+                : request.reason();
+        return disposalService.request(id, new DisposalRequestBody(reason, null), CurrentUser.require());
     }
 
     @PostMapping("/{id}/unretire")

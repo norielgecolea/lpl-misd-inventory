@@ -3,13 +3,20 @@ import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { environment } from '../../environments/environment';
 import {
+  AppNotification,
   Asset,
+  AssetType,
   Assignment,
   AuditLog,
   Dashboard,
   Department,
   DepartmentAccountability,
+  DisposalRequest,
   EmployeeAccountability,
+  LifecycleEvent,
+  Location,
+  MaintenanceRecord,
+  NotificationSettings,
   Page,
   DirectoryEmployee,
   Personnel,
@@ -36,6 +43,30 @@ export class InventoryApi {
 
   updateDepartment(id: string, body: { name: string; active: boolean }): Observable<Department> {
     return this.http.patch<Department>(`${this.base}/departments/${id}`, body);
+  }
+
+  locations(): Observable<Location[]> {
+    return this.http.get<Location[]>(`${this.base}/locations`);
+  }
+
+  createLocation(body: unknown): Observable<Location> {
+    return this.http.post<Location>(`${this.base}/locations`, body);
+  }
+
+  updateLocation(id: string, body: unknown): Observable<Location> {
+    return this.http.patch<Location>(`${this.base}/locations/${id}`, body);
+  }
+
+  assetTypes(): Observable<AssetType[]> {
+    return this.http.get<AssetType[]>(`${this.base}/asset-types`);
+  }
+
+  createAssetType(body: unknown): Observable<AssetType> {
+    return this.http.post<AssetType>(`${this.base}/asset-types`, body);
+  }
+
+  updateAssetType(id: string, body: unknown): Observable<AssetType> {
+    return this.http.patch<AssetType>(`${this.base}/asset-types/${id}`, body);
   }
 
   directoryEmployees(q = ''): Observable<DirectoryEmployee[]> {
@@ -81,7 +112,17 @@ export class InventoryApi {
     }>(`${this.base}/personnel/sync`, {});
   }
 
-  assets(query: { q?: string; departmentId?: string; category?: string; status?: string }): Observable<Page<Asset>> {
+  assets(query: {
+    q?: string;
+    departmentId?: string;
+    locationId?: string;
+    category?: string;
+    assetGroup?: string;
+    status?: string;
+    assigned?: string;
+    warrantyWithinDays?: string;
+    eolWithinDays?: string;
+  }): Observable<Page<Asset>> {
     let params = new HttpParams().set('size', '200');
     if (query.q) {
       params = params.set('q', query.q);
@@ -89,11 +130,26 @@ export class InventoryApi {
     if (query.departmentId) {
       params = params.set('departmentId', query.departmentId);
     }
+    if (query.locationId) {
+      params = params.set('locationId', query.locationId);
+    }
     if (query.category) {
       params = params.set('category', query.category);
     }
+    if (query.assetGroup) {
+      params = params.set('assetGroup', query.assetGroup);
+    }
     if (query.status) {
       params = params.set('status', query.status);
+    }
+    if (query.assigned) {
+      params = params.set('assigned', query.assigned);
+    }
+    if (query.warrantyWithinDays) {
+      params = params.set('warrantyWithinDays', query.warrantyWithinDays);
+    }
+    if (query.eolWithinDays) {
+      params = params.set('eolWithinDays', query.eolWithinDays);
     }
     return this.http.get<Page<Asset>>(`${this.base}/assets`, { params });
   }
@@ -110,12 +166,16 @@ export class InventoryApi {
     return this.http.patch<Asset>(`${this.base}/assets/${id}`, body);
   }
 
-  retireAsset(id: string, reason: string): Observable<Asset> {
-    return this.http.post<Asset>(`${this.base}/assets/${id}/retire`, { reason });
+  retireAsset(id: string, reason: string): Observable<DisposalRequest> {
+    return this.http.post<DisposalRequest>(`${this.base}/assets/${id}/retire`, { reason });
   }
 
   unretireAsset(id: string, status: string): Observable<Asset> {
     return this.http.post<Asset>(`${this.base}/assets/${id}/unretire`, { status });
+  }
+
+  lifecycle(assetId: string): Observable<LifecycleEvent[]> {
+    return this.http.get<LifecycleEvent[]>(`${this.base}/assets/${assetId}/lifecycle`);
   }
 
   employeeAssets(personnelId: string): Observable<EmployeeAccountability> {
@@ -143,6 +203,74 @@ export class InventoryApi {
 
   release(assignmentId: string, reason: string): Observable<Assignment> {
     return this.http.post<Assignment>(`${this.base}/assignments/${assignmentId}/release`, { reason });
+  }
+
+  maintenance(): Observable<MaintenanceRecord[]> {
+    return this.http.get<MaintenanceRecord[]>(`${this.base}/maintenance`);
+  }
+
+  assetMaintenance(assetId: string): Observable<MaintenanceRecord[]> {
+    return this.http.get<MaintenanceRecord[]>(`${this.base}/maintenance/assets/${assetId}`);
+  }
+
+  openMaintenance(body: unknown): Observable<MaintenanceRecord> {
+    return this.http.post<MaintenanceRecord>(`${this.base}/maintenance`, body);
+  }
+
+  updateMaintenance(id: string, body: unknown): Observable<MaintenanceRecord> {
+    return this.http.patch<MaintenanceRecord>(`${this.base}/maintenance/${id}`, body);
+  }
+
+  disposals(): Observable<DisposalRequest[]> {
+    return this.http.get<DisposalRequest[]>(`${this.base}/disposals`);
+  }
+
+  requestDisposal(assetId: string, body: unknown): Observable<DisposalRequest> {
+    return this.http.post<DisposalRequest>(`${this.base}/assets/${assetId}/disposals`, body);
+  }
+
+  approveDisposal(id: string, notes = ''): Observable<DisposalRequest> {
+    return this.http.post<DisposalRequest>(`${this.base}/disposals/${id}/approve`, { notes });
+  }
+
+  rejectDisposal(id: string, notes = ''): Observable<DisposalRequest> {
+    return this.http.post<DisposalRequest>(`${this.base}/disposals/${id}/reject`, { notes });
+  }
+
+  completeDisposal(id: string): Observable<DisposalRequest> {
+    return this.http.post<DisposalRequest>(`${this.base}/disposals/${id}/complete`, {});
+  }
+
+  notifications(): Observable<AppNotification[]> {
+    return this.http.get<AppNotification[]>(`${this.base}/notifications`);
+  }
+
+  unreadCount(): Observable<{ unread: number }> {
+    return this.http.get<{ unread: number }>(`${this.base}/notifications/unread-count`);
+  }
+
+  markNotificationRead(id: string): Observable<AppNotification> {
+    return this.http.post<AppNotification>(`${this.base}/notifications/${id}/read`, {});
+  }
+
+  markAllNotificationsRead(): Observable<{ unread: number }> {
+    return this.http.post<{ unread: number }>(`${this.base}/notifications/read-all`, {});
+  }
+
+  scanNotifications(): Observable<{ created: number }> {
+    return this.http.post<{ created: number }>(`${this.base}/notifications/scan`, {});
+  }
+
+  notificationSettings(): Observable<NotificationSettings> {
+    return this.http.get<NotificationSettings>(`${this.base}/notifications/settings`);
+  }
+
+  updateNotificationSettings(body: NotificationSettings): Observable<NotificationSettings> {
+    return this.http.put<NotificationSettings>(`${this.base}/notifications/settings`, body);
+  }
+
+  report(name: string): Observable<Blob> {
+    return this.http.get(`${this.base}/reports/${name}.csv`, { responseType: 'blob' });
   }
 
   recommendations(): Observable<Page<Recommendation>> {

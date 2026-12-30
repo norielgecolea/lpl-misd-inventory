@@ -1,5 +1,10 @@
 <div class="page-head">
   <h1>Dashboard</h1>
+  <div class="page-actions">
+    <button class="btn-plain" type="button" (click)="download('inventory')">Inventory CSV</button>
+    <button class="btn-plain" type="button" (click)="download('accountability')">Accountability CSV</button>
+    <button class="btn-plain" type="button" (click)="download('eol')">End of life CSV</button>
+  </div>
 </div>
 
 @if (error()) {
@@ -10,7 +15,7 @@
   @if (data.nearingEndOfLife.length) {
     <section class="life-warning">
       <h2>Nearing end of life</h2>
-      <p>Useful life is 5 years from the date of purchase. These assets reach that date within the next year.</p>
+      <p>Useful life follows the asset type unless an override is recorded. These assets reach that date within the next year.</p>
       <div class="sheet">
         <table class="data">
           <thead>
@@ -40,17 +45,42 @@
   <div class="stats">
     <div><span>Assets</span><strong>{{ data.totalAssets }}</strong></div>
     <div><span>Assigned</span><strong>{{ data.assigned }}</strong></div>
-    <div><span>Unassigned</span><strong>{{ data.unassigned }}</strong></div>
-    <div><span>Retired</span><strong>{{ data.retired }}</strong></div>
+    <div><span>In repair</span><strong>{{ data.inRepair }}</strong></div>
+    <div><span>Disposed</span><strong>{{ data.disposed }}</strong></div>
   </div>
+  <div class="stats">
+    <div><span>In service</span><strong>{{ data.inService }}</strong></div>
+    <div><span>In stock</span><strong>{{ data.inStock }}</strong></div>
+    <div><span>Pending disposal</span><strong>{{ data.pendingDisposal }}</strong></div>
+    <div><span>Unassigned</span><strong>{{ data.unassigned }}</strong></div>
+  </div>
+
+  @if (data.warrantyExpiring.length) {
+    <h2 class="section-title">Warranty ending within 90 days</h2>
+    <div class="sheet">
+      <table class="data">
+        <thead><tr><th>Asset tag</th><th>Description</th><th>Department</th><th>Warranty end</th></tr></thead>
+        <tbody>
+          @for (asset of data.warrantyExpiring; track asset.id) {
+            <tr>
+              <td><a [routerLink]="['/assets', asset.id]">{{ asset.assetTag }}</a></td>
+              <td>{{ asset.description }}</td>
+              <td>{{ asset.departmentName }}</td>
+              <td>{{ formatDate(asset.warrantyEnd) }}{{ asset.past ? ' · Past' : '' }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
 
   <div class="split">
     <section class="sheet">
       <table class="data">
-        <thead><tr><th>Category</th><th>Active</th></tr></thead>
+        <thead><tr><th>Type</th><th>Active</th></tr></thead>
         <tbody>
-          @for (item of data.byCategory; track item.key) {
-            <tr><td>{{ categoryLabel(item.label) }}</td><td>{{ item.count }}</td></tr>
+          @for (item of data.byType; track item.key) {
+            <tr><td>{{ item.label }}</td><td>{{ item.count }}</td></tr>
           } @empty {
             <tr><td colspan="2">No active assets.</td></tr>
           }

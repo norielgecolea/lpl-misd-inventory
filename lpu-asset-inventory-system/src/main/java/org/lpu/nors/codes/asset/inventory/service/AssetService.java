@@ -3,6 +3,7 @@ package org.lpu.nors.codes.asset.inventory.service;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.criteria.Predicate;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -16,17 +17,20 @@ import org.lpu.nors.codes.asset.assignment.service.AssignmentService;
 import org.lpu.nors.codes.asset.audit.service.AuditService;
 import org.lpu.nors.codes.asset.common.PageResponse;
 import org.lpu.nors.codes.asset.common.Texts;
+import org.lpu.nors.codes.asset.identity.model.Role;
 import org.lpu.nors.codes.asset.inventory.dto.AssetDtos.AssetRequest;
 import org.lpu.nors.codes.asset.inventory.dto.AssetDtos.AssetResponse;
 import org.lpu.nors.codes.asset.inventory.dto.AssetDtos.ComputerSpecificationRequest;
-import org.lpu.nors.codes.asset.inventory.dto.AssetDtos.RetireAssetRequest;
 import org.lpu.nors.codes.asset.inventory.model.Asset;
 import org.lpu.nors.codes.asset.inventory.model.AssetCategory;
+import org.lpu.nors.codes.asset.inventory.model.AssetGroup;
 import org.lpu.nors.codes.asset.inventory.model.AssetStatus;
+import org.lpu.nors.codes.asset.inventory.model.AssetType;
 import org.lpu.nors.codes.asset.inventory.model.ComputerSpecification;
-import org.lpu.nors.codes.asset.identity.model.Role;
 import org.lpu.nors.codes.asset.inventory.model.FormFactor;
 import org.lpu.nors.codes.asset.inventory.repository.AssetRepository;
+import org.lpu.nors.codes.asset.lifecycle.service.LifecycleService;
+import org.lpu.nors.codes.asset.location.service.LocationService;
 import org.lpu.nors.codes.asset.organization.service.DepartmentService;
 import org.lpu.nors.codes.asset.recommendation.repository.RecommendationRepository;
 import org.lpu.nors.codes.asset.security.AuthenticatedUser;
@@ -45,6 +49,9 @@ public class AssetService {
     private final AssetAssignmentRepository assignmentRepository;
     private final AssignmentService assignmentService;
     private final DepartmentService departmentService;
+    private final LocationService locationService;
+    private final AssetTypeService assetTypeService;
+    private final LifecycleService lifecycleService;
     private final AuditService auditService;
     private final RecommendationRepository recommendationRepository;
     private final EntityManager entityManager;
@@ -54,6 +61,9 @@ public class AssetService {
             AssetAssignmentRepository assignmentRepository,
             AssignmentService assignmentService,
             DepartmentService departmentService,
+            LocationService locationService,
+            AssetTypeService assetTypeService,
+            LifecycleService lifecycleService,
             AuditService auditService,
             RecommendationRepository recommendationRepository,
             EntityManager entityManager
@@ -62,6 +72,9 @@ public class AssetService {
         this.assignmentRepository = assignmentRepository;
         this.assignmentService = assignmentService;
         this.departmentService = departmentService;
+        this.locationService = locationService;
+        this.assetTypeService = assetTypeService;
+        this.lifecycleService = lifecycleService;
         this.auditService = auditService;
         this.recommendationRepository = recommendationRepository;
         this.entityManager = entityManager;
@@ -71,22 +84,30 @@ public class AssetService {
     public PageResponse<AssetResponse> list(
             String query,
             UUID departmentId,
+            UUID locationId,
             AssetCategory category,
+            AssetGroup assetGroup,
             AssetStatus status,
+            Boolean assigned,
+            Integer warrantyWithinDays,
+            Integer eolWithinDays,
             int page,
             int size
     ) {
         int pageSize = Math.min(Math.max(size, 1), 500);
         int pageIndex = Math.max(page, 0);
         var result = assetRepository.findAll(
-                filter(query, departmentId, category, status),
+                filter(query, departmentId, locationId, category, assetGroup, status, warrantyWithinDays, eolWithinDays),
                 PageRequest.of(pageIndex, pageSize, Sort.by("assetTag").ascending())
         );
         Map<UUID, AssetAssignment> custodians = custodians(result.getContent());
         List<AssetResponse> records = result.getContent().stream()
+                .filter(asset -> assigned == null
+                        || assigned == custodians.containsKey(asset.getId()))
                 .map(asset -> toResponse(asset, custodians.get(asset.getId())))
                 .toList();
-        return new PageResponse<>(records, result.getTotalElements(), pageIndex * pageSize, pageSize);
+        long total = assigned == null ? result.getTotalElements() : records.size();
+        return new PageResponse<>(records, total, pageIndex * pageSize, pageSize);
     }
 
     @Transactional(readOnly = true)
@@ -107,6 +128,7 @@ public class AssetService {
         Asset asset = new Asset();
         apply(asset, request, true);
         assetRepository.saveAndFlush(asset);
+        lifecycleService.record(asset, actor, "REGISTERED", null, asset.getStatus(), tag + " " + asset.getCategory());
         auditService.record(actor, "CREATE_ASSET", "ASSET", asset.getId(), tag + " " + asset.getCategory());
         saveBundled(asset, bundled, actor);
         return toResponse(asset, null);
@@ -116,21 +138,35 @@ public class AssetService {
     public AssetResponse update(UUID id, AssetRequest request, AuthenticatedUser actor) {
         Asset asset = require(id);
         String previousTag = asset.getAssetTag();
+        AssetStatus previousStatus = asset.getStatus();
         String tag = request.assetTag().trim();
         ensureTagAvailable(tag, asset.getId());
-        boolean unretiring = asset.getStatus() == AssetStatus.RETIRED && request.status() != AssetStatus.RETIRED;
-        if (unretiring) {
+        boolean restoring = asset.getStatus() == AssetStatus.DISPOSED && request.status() != AssetStatus.DISPOSED;
+        if (restoring) {
             requireAdministrator(actor);
         }
-        boolean retiring = request.status() == AssetStatus.RETIRED && asset.getStatus() != AssetStatus.RETIRED;
-        apply(asset, request, false);
-        if (retiring) {
-            assignmentService.releaseActiveForAsset(asset, actor, "Asset retired");
-            asset.setStatus(AssetStatus.RETIRED);
-            asset.setRetiredAt(Instant.now());
+        if (asset.getStatus() == AssetStatus.PENDING_DISPOSAL && request.status() != AssetStatus.PENDING_DISPOSAL) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Review the disposal request before changing this asset");
         }
+        if (request.status() == AssetStatus.IN_REPAIR && asset.getStatus() != AssetStatus.IN_REPAIR) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Open a maintenance record to send an asset for repair");
+        }
+        if (request.status() == AssetStatus.PENDING_DISPOSAL && asset.getStatus() != AssetStatus.PENDING_DISPOSAL) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Request disposal instead of editing the status");
+        }
+        boolean disposing = request.status() == AssetStatus.DISPOSED && asset.getStatus() != AssetStatus.DISPOSED;
+        if (disposing) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Complete a disposal request to dispose of an asset");
+        }
+        apply(asset, request, false);
         assetRepository.saveAndFlush(asset);
-        String action = retiring ? "RETIRE_ASSET" : unretiring ? "UNRETIRE_ASSET" : "UPDATE_ASSET";
+        String action = restoring ? "UNRETIRE_ASSET" : "UPDATE_ASSET";
+        if (previousStatus != asset.getStatus()) {
+            lifecycleService.record(asset, actor, restoring ? "RESTORED" : "STATUS_CHANGED",
+                    previousStatus, asset.getStatus(), asset.getAssetTag());
+        } else {
+            lifecycleService.record(asset, actor, "UPDATED", previousStatus, asset.getStatus(), asset.getAssetTag());
+        }
         auditService.record(actor, action, "ASSET", asset.getId(), asset.getAssetTag());
         syncPeripherals(asset, previousTag, request, actor);
         AssetAssignment custodian = assignmentRepository.findByAsset_IdAndReleasedAtIsNull(id).orElse(null);
@@ -138,44 +174,70 @@ public class AssetService {
     }
 
     @Transactional
-    public AssetResponse retire(UUID id, RetireAssetRequest request, AuthenticatedUser actor) {
-        Asset asset = require(id);
-        if (asset.getStatus() == AssetStatus.RETIRED) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "This asset is already retired");
-        }
-        String reason = Texts.trimToNull(request == null ? null : request.reason());
-        assignmentService.releaseActiveForAsset(asset, actor, reason == null ? "Asset retired" : reason);
-        asset.setStatus(AssetStatus.RETIRED);
-        asset.setRetiredAt(Instant.now());
-        assetRepository.save(asset);
-        auditService.record(actor, "RETIRE_ASSET", "ASSET", asset.getId(), asset.getAssetTag());
-        return toResponse(asset, null);
-    }
-
-    @Transactional
     public AssetResponse unretire(UUID id, AssetStatus status, AuthenticatedUser actor) {
         requireAdministrator(actor);
         Asset asset = require(id);
-        if (asset.getStatus() != AssetStatus.RETIRED) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "This asset is not retired");
+        if (asset.getStatus() != AssetStatus.DISPOSED) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "This asset is not disposed");
         }
-        AssetStatus restored = status == null || status == AssetStatus.RETIRED ? AssetStatus.IN_SERVICE : status;
+        AssetStatus restored = status == null || status == AssetStatus.DISPOSED || status == AssetStatus.IN_REPAIR
+                || status == AssetStatus.PENDING_DISPOSAL
+                ? AssetStatus.IN_STOCK
+                : status;
+        AssetStatus previous = asset.getStatus();
         asset.setStatus(restored);
         asset.setRetiredAt(null);
         assetRepository.save(asset);
+        lifecycleService.record(asset, actor, "RESTORED", previous, restored, asset.getAssetTag());
         auditService.record(actor, "UNRETIRE_ASSET", "ASSET", asset.getId(), asset.getAssetTag() + " -> " + restored);
         return toResponse(asset, null);
     }
 
-    private static void requireAdministrator(AuthenticatedUser actor) {
-        if (actor.getRole() != Role.ADMIN) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only a super administrator can unretire an asset");
+    @Transactional
+    public void markPendingDisposal(Asset asset, AuthenticatedUser actor, String reason) {
+        if (asset.getStatus() == AssetStatus.DISPOSED) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "This asset is already disposed");
         }
+        AssetStatus previous = asset.getStatus();
+        asset.setStatus(AssetStatus.PENDING_DISPOSAL);
+        assetRepository.save(asset);
+        lifecycleService.record(asset, actor, "DISPOSAL_REQUESTED", previous, AssetStatus.PENDING_DISPOSAL, reason);
+    }
+
+    @Transactional
+    public void markDisposed(Asset asset, AuthenticatedUser actor, String reason) {
+        if (asset.getStatus() == AssetStatus.DISPOSED) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "This asset is already disposed");
+        }
+        assignmentService.releaseActiveForAsset(asset, actor, reason == null ? "Asset disposed" : reason);
+        AssetStatus previous = asset.getStatus();
+        asset.setStatus(AssetStatus.DISPOSED);
+        asset.setRetiredAt(Instant.now());
+        assetRepository.save(asset);
+        lifecycleService.record(asset, actor, "DISPOSED", previous, AssetStatus.DISPOSED, reason);
+        auditService.record(actor, "DISPOSE_ASSET", "ASSET", asset.getId(), asset.getAssetTag());
+    }
+
+    @Transactional
+    public void restoreStatus(Asset asset, AssetStatus status, AuthenticatedUser actor, String eventType, String details) {
+        AssetStatus previous = asset.getStatus();
+        asset.setStatus(status);
+        if (status != AssetStatus.DISPOSED) {
+            asset.setRetiredAt(null);
+        }
+        assetRepository.save(asset);
+        lifecycleService.record(asset, actor, eventType, previous, status, details);
     }
 
     public Asset require(UUID id) {
         return assetRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Asset was not found"));
+    }
+
+    private static void requireAdministrator(AuthenticatedUser actor) {
+        if (actor.getRole() != Role.ADMIN) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only a super administrator can restore a disposed asset");
+        }
     }
 
     private void apply(Asset asset, AssetRequest request, boolean creating) {
@@ -186,8 +248,25 @@ public class AssetService {
         asset.setModel(Texts.trimToNull(request.model()));
         asset.setSerialNumber(Texts.trimToNull(request.serialNumber()));
         asset.setDepartment(departmentService.requireActive(request.departmentId()));
+        asset.setLocation(locationService.requireActive(request.locationId()));
         asset.setAcquiredOn(request.acquiredOn());
         asset.setNotes(Texts.trimToNull(request.notes()));
+        asset.setVendor(Texts.trimToNull(request.vendor()));
+        asset.setPurchaseOrder(Texts.trimToNull(request.purchaseOrder()));
+        asset.setPurchaseCost(request.purchaseCost());
+        asset.setWarrantyStart(request.warrantyStart());
+        asset.setWarrantyEnd(request.warrantyEnd());
+        if (request.warrantyStart() != null && request.warrantyEnd() != null
+                && request.warrantyEnd().isBefore(request.warrantyStart())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Warranty end cannot be before warranty start");
+        }
+        asset.setUsefulLifeYears(request.usefulLifeYears());
+        asset.setEolOn(request.eolOn());
+        asset.setCondition(request.condition());
+        asset.setTechnicalDetails(sanitizeDetails(request.technicalDetails()));
+
+        AssetType type = assetTypeService.requireForCategory(request.category());
+        asset.setAssetType(type);
 
         if (!creating && previous == AssetCategory.COMPUTER && request.category() != AssetCategory.COMPUTER
                 && asset.getSpecification() != null) {
@@ -198,18 +277,38 @@ public class AssetService {
             asset.setCategory(request.category());
         }
 
-        if (request.status() == AssetStatus.RETIRED) {
+        AssetStatus status = request.status() == null ? AssetStatus.IN_STOCK : request.status();
+        if (creating && (status == AssetStatus.DISPOSED || status == AssetStatus.IN_REPAIR
+                || status == AssetStatus.PENDING_DISPOSAL)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Register the asset in stock or in service");
+        }
+        if (status == AssetStatus.DISPOSED) {
             if (creating) {
-                asset.setStatus(AssetStatus.RETIRED);
+                asset.setStatus(AssetStatus.DISPOSED);
                 asset.setRetiredAt(Instant.now());
-            } else if (asset.getStatus() == AssetStatus.RETIRED) {
-                asset.setStatus(AssetStatus.RETIRED);
+            } else if (asset.getStatus() == AssetStatus.DISPOSED) {
+                asset.setStatus(AssetStatus.DISPOSED);
             }
         } else {
-            asset.setStatus(request.status());
+            asset.setStatus(status);
             asset.setRetiredAt(null);
         }
         applySpecification(asset, request.specification());
+    }
+
+    private static Map<String, String> sanitizeDetails(Map<String, String> details) {
+        Map<String, String> clean = new HashMap<>();
+        if (details == null) {
+            return clean;
+        }
+        details.forEach((key, value) -> {
+            String name = Texts.trimToNull(key);
+            String text = Texts.trimToNull(value);
+            if (name != null && text != null) {
+                clean.put(name, text);
+            }
+        });
+        return clean;
     }
 
     private void applySpecification(Asset asset, ComputerSpecificationRequest request) {
@@ -323,6 +422,12 @@ public class AssetService {
                     "Asset " + peripheral.getAssetTag() + " is on a recommendation and cannot be deleted");
         }
         entityManager.createNativeQuery("select set_config('asset.allow_peripheral_delete', 'on', true)").getSingleResult();
+        entityManager.createNativeQuery("delete from asset_lifecycle_events where asset_id = :id")
+                .setParameter("id", peripheral.getId())
+                .executeUpdate();
+        entityManager.createNativeQuery("delete from notifications where asset_id = :id")
+                .setParameter("id", peripheral.getId())
+                .executeUpdate();
         auditService.record(actor, "DELETE_ASSET", "ASSET", peripheral.getId(), peripheral.getAssetTag());
         assetRepository.delete(peripheral);
         assetRepository.flush();
@@ -333,6 +438,12 @@ public class AssetService {
         peripheral.setModel(mother.getModel());
         peripheral.setSerialNumber(mother.getSerialNumber());
         peripheral.setAcquiredOn(mother.getAcquiredOn());
+        peripheral.setDepartment(mother.getDepartment());
+        peripheral.setLocation(mother.getLocation());
+        peripheral.setVendor(mother.getVendor());
+        peripheral.setPurchaseOrder(mother.getPurchaseOrder());
+        peripheral.setWarrantyStart(mother.getWarrantyStart());
+        peripheral.setWarrantyEnd(mother.getWarrantyEnd());
     }
 
     private void saveBundled(Asset asset, List<BundledAsset> bundled, AuthenticatedUser actor) {
@@ -340,12 +451,16 @@ public class AssetService {
             Asset extra = new Asset();
             extra.setAssetTag(item.tag());
             extra.setCategory(item.category());
+            extra.setAssetType(assetTypeService.requireForCategory(item.category()));
             extra.setDescription(item.description());
             extra.setDepartment(asset.getDepartment());
+            extra.setLocation(asset.getLocation());
             extra.setStatus(asset.getStatus());
             extra.setRetiredAt(asset.getRetiredAt());
+            extra.setTechnicalDetails(new HashMap<>());
             copyLinkedDetails(asset, extra);
             assetRepository.saveAndFlush(extra);
+            lifecycleService.record(extra, actor, "REGISTERED", null, extra.getStatus(), extra.getAssetTag());
             auditService.record(
                     actor,
                     "CREATE_ASSET",
@@ -404,7 +519,7 @@ public class AssetService {
         return custodians;
     }
 
-    private static AssetResponse toResponse(Asset asset, AssetAssignment custodian) {
+    static AssetResponse toResponse(Asset asset, AssetAssignment custodian) {
         if (custodian == null) {
             return AssetResponse.from(asset, null, null, null);
         }
@@ -416,11 +531,15 @@ public class AssetService {
         );
     }
 
-    private static Specification<Asset> filter(
+    private Specification<Asset> filter(
             String query,
             UUID departmentId,
+            UUID locationId,
             AssetCategory category,
-            AssetStatus status
+            AssetGroup assetGroup,
+            AssetStatus status,
+            Integer warrantyWithinDays,
+            Integer eolWithinDays
     ) {
         return (root, criteria, builder) -> {
             List<Predicate> predicates = new ArrayList<>();
@@ -436,11 +555,35 @@ public class AssetService {
             if (departmentId != null) {
                 predicates.add(builder.equal(root.get("department").get("id"), departmentId));
             }
+            if (locationId != null) {
+                predicates.add(builder.equal(root.get("location").get("id"), locationId));
+            }
             if (category != null) {
                 predicates.add(builder.equal(root.get("category"), category));
             }
+            if (assetGroup != null) {
+                predicates.add(builder.equal(root.get("assetType").get("assetGroup"), assetGroup));
+            }
             if (status != null) {
                 predicates.add(builder.equal(root.get("status"), status));
+            }
+            LocalDate today = LocalDate.now();
+            if (warrantyWithinDays != null) {
+                predicates.add(builder.isNotNull(root.get("warrantyEnd")));
+                predicates.add(builder.lessThanOrEqualTo(root.get("warrantyEnd"), today.plusDays(warrantyWithinDays)));
+            }
+            if (eolWithinDays != null) {
+                predicates.add(builder.or(
+                        builder.and(
+                                builder.isNotNull(root.get("eolOn")),
+                                builder.lessThanOrEqualTo(root.get("eolOn"), today.plusDays(eolWithinDays))
+                        ),
+                        builder.and(
+                                builder.isNull(root.get("eolOn")),
+                                builder.isNotNull(root.get("acquiredOn")),
+                                builder.lessThanOrEqualTo(root.get("acquiredOn"), today.minusYears(4))
+                        )
+                ));
             }
             return builder.and(predicates.toArray(Predicate[]::new));
         };

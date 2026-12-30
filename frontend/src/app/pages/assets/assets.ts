@@ -3,8 +3,8 @@ import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { InventoryApi } from '../../core/inventory-api.service';
-import { ASSET_CATEGORIES, categoryLabel, errorMessage, formatDate, statusLabel } from '../../core/format';
-import { Asset, Department } from '../../core/models';
+import { ASSET_CATEGORIES, ASSET_GROUPS, categoryLabel, errorMessage, formatDate, groupLabel, statusLabel } from '../../core/format';
+import { Asset, Department, Location } from '../../core/models';
 import { Modal } from '../../shared/modal';
 
 @Component({
@@ -15,14 +15,20 @@ import { Modal } from '../../shared/modal';
 export class Assets {
   protected readonly assets = signal<Asset[]>([]);
   protected readonly departments = signal<Department[]>([]);
+  protected readonly locations = signal<Location[]>([]);
   protected readonly categories = ASSET_CATEGORIES;
+  protected readonly groups = ASSET_GROUPS;
   protected readonly categoryLabel = categoryLabel;
+  protected readonly groupLabel = groupLabel;
   protected readonly statusLabel = statusLabel;
   protected readonly formatDate = formatDate;
   protected readonly query = signal('');
   protected readonly departmentId = signal('');
+  protected readonly locationId = signal('');
   protected readonly category = signal('');
+  protected readonly assetGroup = signal('');
   protected readonly status = signal('');
+  protected readonly assigned = signal('');
   protected readonly error = signal<string | null>(null);
   protected readonly message = signal<string | null>(null);
   protected readonly showForm = signal(false);
@@ -32,11 +38,15 @@ export class Assets {
   protected readonly description = signal('');
   protected readonly formCategory = signal('COMPUTER');
   protected readonly formDepartment = signal('');
+  protected readonly formLocation = signal('');
   protected readonly formStatus = signal('IN_SERVICE');
   protected readonly brand = signal('');
   protected readonly model = signal('');
   protected readonly serialNumber = signal('');
   protected readonly acquiredOn = signal('');
+  protected readonly vendor = signal('');
+  protected readonly purchaseOrder = signal('');
+  protected readonly warrantyEnd = signal('');
   protected readonly formFactor = signal('DESKTOP');
   protected readonly processor = signal('');
   protected readonly memory = signal('');
@@ -52,6 +62,10 @@ export class Assets {
       next: (departments) => this.departments.set(departments),
       error: (err) => this.error.set(errorMessage(err, 'Could not load departments.')),
     });
+    this.api.locations().subscribe({
+      next: (locations) => this.locations.set(locations.filter((location) => location.active)),
+      error: () => undefined,
+    });
     void this.load();
   }
 
@@ -62,8 +76,11 @@ export class Assets {
         this.api.assets({
           q: this.query().trim(),
           departmentId: this.departmentId(),
+          locationId: this.locationId(),
           category: this.category(),
+          assetGroup: this.assetGroup(),
           status: this.status(),
+          assigned: this.assigned(),
         }),
       );
       this.assets.set(page.records);
@@ -81,11 +98,15 @@ export class Assets {
       category: this.formCategory(),
       description: this.description().trim(),
       departmentId: this.formDepartment(),
+      locationId: this.formLocation() || null,
       status: this.formStatus(),
       brand: this.brand().trim() || null,
       model: this.model().trim() || null,
       serialNumber: this.serialNumber().trim() || null,
       acquiredOn: this.acquiredOn() || null,
+      vendor: this.vendor().trim() || null,
+      purchaseOrder: this.purchaseOrder().trim() || null,
+      warrantyEnd: this.warrantyEnd() || null,
     };
     const computer = this.formCategory() === 'COMPUTER';
     const allInOne = this.formFactor() === 'AIO';

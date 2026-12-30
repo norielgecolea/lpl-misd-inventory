@@ -1,6 +1,6 @@
-# LPU Asset Inventory
+# LPU IT Inventory
 
-Institutional inventory for computers, peripherals, and other physical assets. The deployment stack matches the campus systems: a Spring Boot WAR on Tomcat 11, PostgreSQL 17, an Angular dashboard, and Nginx.
+Institutional inventory for campus IT hardware: computers, peripherals, printers, network gear, servers, mobile devices, AV, UPS, and related equipment. The deployment stack matches the campus systems: a Spring Boot WAR on Tomcat 11, PostgreSQL 17, an Angular dashboard, and Nginx.
 
 ## Run
 
@@ -27,11 +27,11 @@ Assignment reads employees from the RFID attendance Postgres at `GATE_ATTENDANCE
 
 Import columns: `employeeNo`, `name`, and optionally `department`, `position`, `email`.
 
-## Phase 1 boundaries
+## Inventory scope
 
-The system registers individual assets, assigns one active accountability at a time, keeps assignment history, issues recommendation PDFs, and writes an audit log. It does not include QR scanning, procurement, maintenance, depreciation, disposal approval, or email notifications.
+The system registers institutional IT hardware, records location and warranty, assigns one active accountability at a time from the RFID employee directory, keeps assignment and lifecycle history, tracks maintenance and disposal approval, and raises in-app notifications before end of life and warranty expiry. It does not include QR scanning, software licenses, full procurement, depreciation, or email notifications.
 
-See `docs/phase-1.md` for the data rules.
+See `docs/phase-1.md` for the original data rules. New schema changes live in later Flyway versions.
 
 ## Tests
 

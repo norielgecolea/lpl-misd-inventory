@@ -3,7 +3,7 @@
 @if (message()) {
   <p class="notice-ok">{{ message() }}</p>
 }
-@if (error() && !showEdit() && !showUnretire() && !showAssign() && !showRelease() && !showRetire()) {
+@if (error() && !showEdit() && !showUnretire() && !showAssign() && !showRelease() && !showRetire() && !showRepair()) {
   <p class="notice">{{ error() }}</p>
 }
 
@@ -15,15 +15,20 @@
     </div>
     <div class="page-actions">
       <button class="btn" type="button" (click)="openEdit()">Edit</button>
-      @if (item.status === 'RETIRED' && auth.isAdmin()) {
-        <button class="btn-plain" type="button" (click)="showUnretire.set(true)">Unretire</button>
+      @if (item.status === 'DISPOSED' && auth.isAdmin()) {
+        <button class="btn-plain" type="button" (click)="showUnretire.set(true)">Restore</button>
       }
-      @if (item.status !== 'RETIRED') {
-        <button class="btn-plain" type="button" (click)="openAssign()">Assign</button>
+      @if (item.status !== 'DISPOSED' && item.status !== 'PENDING_DISPOSAL' && item.status !== 'LOST') {
+        @if (item.status !== 'IN_REPAIR') {
+          <button class="btn-plain" type="button" (click)="openAssign()">Assign</button>
+        }
         @if (item.custodianId) {
           <button class="btn-plain" type="button" (click)="showRelease.set(true)">Release</button>
         }
-        <button class="btn-plain" type="button" (click)="showRetire.set(true)">Retire</button>
+        @if (item.status !== 'IN_REPAIR') {
+          <button class="btn-plain" type="button" (click)="showRepair.set(true)">Maintenance</button>
+        }
+        <button class="btn-plain" type="button" (click)="showRetire.set(true)">Request disposal</button>
       }
     </div>
   </div>
@@ -31,10 +36,16 @@
   <section class="sheet" style="padding: 12px">
     <dl class="detail-grid">
       <dt>Description</dt><dd>{{ item.description }}</dd>
+      <dt>Type</dt><dd>{{ item.assetTypeName }}</dd>
       <dt>Brand</dt><dd>{{ item.brand || '—' }}</dd>
       <dt>Model</dt><dd>{{ item.model || '—' }}</dd>
       <dt>Serial number</dt><dd>{{ item.serialNumber || '—' }}</dd>
+      <dt>Location</dt><dd>{{ item.locationLabel || '—' }}</dd>
       <dt>Date of purchase</dt><dd>{{ formatDate(item.acquiredOn) }}</dd>
+      <dt>Vendor</dt><dd>{{ item.vendor || '—' }}</dd>
+      <dt>Warranty</dt><dd>{{ formatDate(item.warrantyStart) }} – {{ formatDate(item.warrantyEnd) }}</dd>
+      <dt>Useful life</dt><dd>{{ item.usefulLifeYears || '—' }} years</dd>
+      <dt>End of life</dt><dd>{{ formatDate(item.endOfLife) }}</dd>
       <dt>Notes</dt><dd>{{ item.notes || '—' }}</dd>
       <dt>Accountability</dt>
       <dd>{{ item.custodianName || 'Unassigned' }} {{ item.custodianEmployeeNo ? '(' + item.custodianEmployeeNo + ')' : '' }}</dd>
@@ -78,13 +89,57 @@
     </table>
   </div>
 
+  <h2 class="section-title">Maintenance</h2>
+  <div class="sheet">
+    <table class="data">
+      <thead><tr><th>Opened</th><th>Kind</th><th>Summary</th><th>Status</th><th></th></tr></thead>
+      <tbody>
+        @for (row of repairs(); track row.id) {
+          <tr>
+            <td>{{ formatWhen(row.openedAt) }}</td>
+            <td>{{ row.kind }}</td>
+            <td>{{ row.summary }}</td>
+            <td>{{ statusLabel(row.status) }}</td>
+            <td>
+              @if (row.status !== 'COMPLETED') {
+                <button class="linkish" type="button" (click)="closeRepair(row)">Complete</button>
+              }
+            </td>
+          </tr>
+        } @empty {
+          <tr><td colspan="5">No maintenance records.</td></tr>
+        }
+      </tbody>
+    </table>
+  </div>
+
+  <h2 class="section-title">Lifecycle</h2>
+  <div class="sheet">
+    <table class="data">
+      <thead><tr><th>When</th><th>Event</th><th>Status</th><th>By</th><th>Details</th></tr></thead>
+      <tbody>
+        @for (row of timeline(); track row.id) {
+          <tr>
+            <td>{{ formatWhen(row.occurredAt) }}</td>
+            <td>{{ row.eventType }}</td>
+            <td>{{ row.toStatus ? statusLabel(row.toStatus) : '—' }}</td>
+            <td>{{ row.actorUsername || '—' }}</td>
+            <td>{{ row.details || '—' }}</td>
+          </tr>
+        } @empty {
+          <tr><td colspan="5">No lifecycle events.</td></tr>
+        }
+      </tbody>
+    </table>
+  </div>
+
   <app-modal [open]="showEdit()" title="Edit asset" [wide]="true" (closed)="closeEdit()">
     @if (error()) {
       <p class="notice">{{ error() }}</p>
     }
     <form class="form-grid register-form" (ngSubmit)="saveEdit()">
       <label class="lbl">Asset tag<input class="field" name="assetTag" [ngModel]="assetTag()" (ngModelChange)="assetTag.set($event)" /></label>
-      <label class="lbl">Category
+      <label class="lbl">Type
         <select class="field" name="category" [ngModel]="category()" (ngModelChange)="onCategory($event)">
           @for (item of categories; track item) {
             <option [value]="item">{{ categoryLabel(item) }}</option>
@@ -99,16 +154,33 @@
           }
         </select>
       </label>
+      <label class="lbl">Location
+        <select class="field" name="locationId" [ngModel]="locationId()" (ngModelChange)="locationId.set($event)">
+          <option value="">None</option>
+          @for (location of locations(); track location.id) {
+            <option [value]="location.id">{{ location.label }}</option>
+          }
+        </select>
+      </label>
       <label class="lbl">Status
-        @if (item.status === 'RETIRED' && !auth.isAdmin()) {
+        @if (item.status === 'DISPOSED' && !auth.isAdmin()) {
           <select class="field" name="status" [ngModel]="status()" disabled>
-            <option value="RETIRED">Retired</option>
+            <option value="DISPOSED">Disposed</option>
           </select>
         } @else {
           <select class="field" name="status" [ngModel]="status()" (ngModelChange)="status.set($event)">
             <option value="IN_SERVICE">In service</option>
-            <option value="IN_STORAGE">In storage</option>
-            <option value="RETIRED">Retired</option>
+            <option value="IN_STOCK">In stock</option>
+            <option value="LOST">Lost</option>
+            @if (item.status === 'DISPOSED') {
+              <option value="DISPOSED">Disposed</option>
+            }
+            @if (item.status === 'IN_REPAIR') {
+              <option value="IN_REPAIR">In repair</option>
+            }
+            @if (item.status === 'PENDING_DISPOSAL') {
+              <option value="PENDING_DISPOSAL">Pending disposal</option>
+            }
           </select>
         }
       </label>
@@ -116,6 +188,13 @@
       <label class="lbl">Date of purchase
         <input class="field" type="date" name="acquiredOn" [ngModel]="acquiredOn()" (ngModelChange)="acquiredOn.set($event)" />
       </label>
+      <label class="lbl">Warranty end
+        <input class="field" type="date" name="warrantyEnd" [ngModel]="warrantyEnd()" (ngModelChange)="warrantyEnd.set($event)" />
+      </label>
+      <label class="lbl">Useful life (years)
+        <input class="field" name="usefulLifeYears" [ngModel]="usefulLifeYears()" (ngModelChange)="usefulLifeYears.set($event)" />
+      </label>
+      <label class="lbl">Vendor<input class="field" name="vendor" [ngModel]="vendor()" (ngModelChange)="vendor.set($event)" /></label>
       <label class="lbl">Serial number<input class="field" name="serialNumber" [ngModel]="serialNumber()" (ngModelChange)="serialNumber.set($event)" /></label>
       <label class="lbl">Brand<input class="field" name="brand" [ngModel]="brand()" (ngModelChange)="brand.set($event)" /></label>
       <label class="lbl">Model<input class="field" name="model" [ngModel]="model()" (ngModelChange)="model.set($event)" /></label>
@@ -165,7 +244,7 @@
     </form>
   </app-modal>
 
-  <app-modal [open]="showUnretire()" title="Unretire asset" (closed)="showUnretire.set(false)">
+  <app-modal [open]="showUnretire()" title="Restore asset" (closed)="showUnretire.set(false)">
     @if (error()) {
       <p class="notice">{{ error() }}</p>
     }
@@ -174,12 +253,12 @@
       <label class="lbl span-2">Status
         <select class="field" name="unretireStatus" [ngModel]="unretireStatus()" (ngModelChange)="unretireStatus.set($event)">
           <option value="IN_SERVICE">In service</option>
-          <option value="IN_STORAGE">In storage</option>
+          <option value="IN_STOCK">In stock</option>
         </select>
       </label>
       <div class="form-actions">
         <button class="btn-plain" type="button" (click)="showUnretire.set(false)">Cancel</button>
-        <button class="btn" type="submit" [disabled]="saving()">Unretire</button>
+        <button class="btn" type="submit" [disabled]="saving()">Restore</button>
       </div>
     </form>
   </app-modal>
@@ -229,7 +308,7 @@
     </form>
   </app-modal>
 
-  <app-modal [open]="showRetire()" title="Retire asset" (closed)="showRetire.set(false)">
+  <app-modal [open]="showRetire()" title="Request disposal" (closed)="showRetire.set(false)">
     @if (error()) {
       <p class="notice">{{ error() }}</p>
     }
@@ -237,9 +316,39 @@
       <label class="lbl span-2">Reason
         <input class="field" name="retireReason" [ngModel]="reason()" (ngModelChange)="reason.set($event)" />
       </label>
+      <label class="lbl span-2">Method
+        <select class="field" name="disposalMethod" [ngModel]="disposalMethod()" (ngModelChange)="disposalMethod.set($event)">
+          <option value="SCRAP">Scrap</option>
+          <option value="DONATE">Donate</option>
+          <option value="SELL">Sell</option>
+          <option value="RETURN">Return</option>
+          <option value="RECYCLE">Recycle</option>
+        </select>
+      </label>
       <div class="form-actions">
         <button class="btn-plain" type="button" (click)="showRetire.set(false)">Cancel</button>
-        <button class="btn" type="submit">Retire</button>
+        <button class="btn" type="submit">Request disposal</button>
+      </div>
+    </form>
+  </app-modal>
+
+  <app-modal [open]="showRepair()" title="Open maintenance" (closed)="showRepair.set(false)">
+    @if (error()) {
+      <p class="notice">{{ error() }}</p>
+    }
+    <form class="form-grid" (ngSubmit)="openRepair()">
+      <label class="lbl span-2">Kind
+        <select class="field" name="repairKind" [ngModel]="repairKind()" (ngModelChange)="repairKind.set($event)">
+          <option value="CORRECTIVE">Corrective</option>
+          <option value="PREVENTIVE">Preventive</option>
+        </select>
+      </label>
+      <label class="lbl span-2">Summary
+        <input class="field" name="repairSummary" [ngModel]="repairSummary()" (ngModelChange)="repairSummary.set($event)" />
+      </label>
+      <div class="form-actions">
+        <button class="btn-plain" type="button" (click)="showRepair.set(false)">Cancel</button>
+        <button class="btn" type="submit">Open</button>
       </div>
     </form>
   </app-modal>

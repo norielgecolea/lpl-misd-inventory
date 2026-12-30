@@ -26,6 +26,25 @@ export interface Department {
   active: boolean;
 }
 
+export interface Location {
+  id: string;
+  building: string;
+  room: string;
+  notes: string | null;
+  active: boolean;
+  label: string;
+}
+
+export interface AssetType {
+  id: string;
+  code: string;
+  name: string;
+  assetGroup: string;
+  usefulLifeYears: number;
+  requiresComputerSpec: boolean;
+  active: boolean;
+}
+
 export interface DirectoryEmployee {
   sourceId: number;
   employeeNo: string;
@@ -65,16 +84,30 @@ export interface Asset {
   id: string;
   assetTag: string;
   category: string;
+  assetTypeId: string;
+  assetTypeName: string;
+  assetGroup: string;
   description: string;
   brand: string | null;
   model: string | null;
   serialNumber: string | null;
   departmentId: string;
   departmentName: string;
+  locationId: string | null;
+  locationLabel: string | null;
   status: string;
   acquiredOn: string | null;
   notes: string | null;
   retiredAt: string | null;
+  vendor: string | null;
+  purchaseOrder: string | null;
+  purchaseCost: number | null;
+  warrantyStart: string | null;
+  warrantyEnd: string | null;
+  usefulLifeYears: number | null;
+  endOfLife: string | null;
+  condition: string | null;
+  technicalDetails: Record<string, string>;
   specification: ComputerSpecification | null;
   custodianId: string | null;
   custodianName: string | null;
@@ -119,6 +152,64 @@ export interface Assignment {
   active: boolean;
 }
 
+export interface LifecycleEvent {
+  id: string;
+  eventType: string;
+  occurredAt: string;
+  actorUsername: string | null;
+  fromStatus: string | null;
+  toStatus: string | null;
+  details: string | null;
+}
+
+export interface MaintenanceRecord {
+  id: string;
+  assetId: string;
+  assetTag: string;
+  kind: string;
+  status: string;
+  summary: string;
+  vendor: string | null;
+  cost: number | null;
+  notes: string | null;
+  openedAt: string;
+  closedAt: string | null;
+  openedBy: string;
+  closedBy: string | null;
+}
+
+export interface DisposalRequest {
+  id: string;
+  assetId: string;
+  assetTag: string;
+  reason: string;
+  method: string;
+  status: string;
+  requestedBy: string;
+  requestedAt: string;
+  reviewedBy: string | null;
+  reviewedAt: string | null;
+  completedAt: string | null;
+  reviewNotes: string | null;
+}
+
+export interface AppNotification {
+  id: string;
+  assetId: string | null;
+  assetTag: string | null;
+  noticeType: string;
+  thresholdDays: number;
+  title: string;
+  body: string;
+  readAt: string | null;
+  createdAt: string;
+}
+
+export interface NotificationSettings {
+  eolLeadDays: string;
+  warrantyLeadDays: string;
+}
+
 export interface RecommendationLine {
   id: string;
   lineNo: number;
@@ -151,23 +242,41 @@ export interface EndOfLifeAsset {
   assetTag: string;
   description: string;
   departmentName: string;
-  acquiredOn: string;
+  acquiredOn: string | null;
   endOfLife: string;
+  past: boolean;
+}
+
+export interface WarrantyAsset {
+  id: string;
+  assetTag: string;
+  description: string;
+  departmentName: string;
+  warrantyEnd: string;
   past: boolean;
 }
 
 export interface Dashboard {
   totalAssets: number;
   inService: number;
+  inStock: number;
   inStorage: number;
+  inRepair: number;
+  pendingDisposal: number;
+  disposed: number;
   retired: number;
+  lost: number;
   assigned: number;
   unassigned: number;
   personnel: number;
   departments: number;
+  locations: number;
   byCategory: { key: string; label: string; count: number }[];
+  byType: { key: string; label: string; count: number }[];
   byDepartment: { key: string; label: string; count: number }[];
+  byLocation: { key: string; label: string; count: number }[];
   nearingEndOfLife: EndOfLifeAsset[];
+  warrantyExpiring: WarrantyAsset[];
 }
 
 export interface UserAccount {

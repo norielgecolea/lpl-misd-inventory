@@ -69,6 +69,15 @@ a {
   flex-direction: column;
   padding: 10px 8px;
   gap: 2px;
+  overflow: auto;
+}
+
+.nav-group {
+  margin: 10px 10px 2px;
+  color: rgba(255, 255, 255, 0.7);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
 }
 
 .sidenav a {
@@ -128,6 +137,55 @@ a {
   padding: 0;
   cursor: pointer;
   text-decoration: underline;
+}
+
+.workspace-wrap {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+}
+
+.topbar {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 20px;
+  background: #fff;
+  border-bottom: 1px solid var(--line);
+}
+
+.bell {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  color: var(--maroon);
+  text-decoration: none;
+}
+
+.bell-icon {
+  width: 20px;
+  height: 20px;
+  fill: currentColor;
+}
+
+.bell-count {
+  position: absolute;
+  top: 2px;
+  right: 0;
+  min-width: 16px;
+  padding: 0 4px;
+  border-radius: 8px;
+  background: var(--maroon);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 650;
+  line-height: 16px;
+  text-align: center;
 }
 
 .workspace {
