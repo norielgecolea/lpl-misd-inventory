@@ -20,6 +20,30 @@ export function formatWhen(iso: string | null | undefined): string {
   }).format(date);
 }
 
+export function statusTone(status: string): string {
+  switch (status) {
+    case 'IN_SERVICE':
+    case 'COMPLETED':
+    case 'APPROVED':
+    case 'ISSUED':
+      return 'ok';
+    case 'IN_STOCK':
+    case 'REQUESTED':
+    case 'OPEN':
+    case 'IN_PROGRESS':
+      return 'info';
+    case 'IN_REPAIR':
+    case 'PENDING_DISPOSAL':
+      return 'warn';
+    case 'DISPOSED':
+    case 'LOST':
+    case 'REJECTED':
+      return 'bad';
+    default:
+      return 'info';
+  }
+}
+
 export function errorMessage(err: unknown, fallback: string): string {
   if (err instanceof HttpErrorResponse) {
     const body = err.error as { message?: string } | null;

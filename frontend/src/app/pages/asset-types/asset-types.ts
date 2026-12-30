@@ -12,7 +12,10 @@ import { Modal } from '../../shared/modal';
   imports: [FormsModule, Modal],
   template: `
     <div class="page-head">
-      <h1>Asset types</h1>
+      <div>
+        <h1>Asset types</h1>
+        <p class="meta">Hardware categories, groups, and useful-life defaults.</p>
+      </div>
       @if (auth.isAdmin()) {
         <button class="btn" type="button" (click)="openCreate()">Add type</button>
       }
@@ -29,7 +32,7 @@ import { Modal } from '../../shared/modal';
               <td>{{ type.name }}</td>
               <td>{{ groupLabel(type.assetGroup) }}</td>
               <td>{{ type.usefulLifeYears }} years</td>
-              <td>{{ type.active ? 'Active' : 'Inactive' }}</td>
+              <td><span class="pill" [attr.data-tone]="type.active ? 'ok' : 'bad'">{{ type.active ? 'Active' : 'Inactive' }}</span></td>
               <td>
                 @if (auth.isAdmin()) {
                   <button class="linkish" type="button" (click)="openEdit(type)">Edit</button>

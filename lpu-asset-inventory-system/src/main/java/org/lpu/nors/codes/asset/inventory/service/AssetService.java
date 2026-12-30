@@ -4,6 +4,9 @@ import jakarta.persistence.EntityManager;
 import jakarta.persistence.criteria.Predicate;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -115,6 +118,48 @@ public class AssetService {
         Asset asset = require(id);
         AssetAssignment custodian = assignmentRepository.findByAsset_IdAndReleasedAtIsNull(id).orElse(null);
         return toResponse(asset, custodian);
+    }
+
+    @Transactional(readOnly = true)
+    public AssetResponse lookup(String code) {
+        String value = code == null ? "" : code.trim();
+        if (value.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Scan or enter an asset tag or serial number");
+        }
+        Optional<Asset> byTag = assetRepository.findByAssetTagIgnoreCase(value);
+        if (byTag.isPresent()) {
+            return get(byTag.get().getId());
+        }
+        List<Asset> bySerial = assetRepository.findBySerialNumberIgnoreCase(value);
+        if (bySerial.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "No asset matches that barcode");
+        }
+        Asset match = bySerial.stream()
+                .filter(asset -> {
+                    String tag = asset.getAssetTag();
+                    return !tag.endsWith("-M") && !tag.endsWith("-K") && !tag.endsWith("-MON");
+                })
+                .findFirst()
+                .orElse(bySerial.getFirst());
+        return get(match.getId());
+    }
+
+    @Transactional(readOnly = true)
+    public String nextTag() {
+        String year = String.format("%02d", LocalDate.now(ZoneId.of("Asia/Manila")).getYear() % 100);
+        Pattern pattern = Pattern.compile("^" + year + "-(\\d+)$");
+        int max = 0;
+        int width = 4;
+        for (String tag : assetRepository.findAllAssetTags()) {
+            Matcher matcher = pattern.matcher(tag);
+            if (!matcher.matches()) {
+                continue;
+            }
+            String digits = matcher.group(1);
+            width = Math.max(width, digits.length());
+            max = Math.max(max, Integer.parseInt(digits));
+        }
+        return year + "-" + String.format("%0" + width + "d", max + 1);
     }
 
     @Transactional

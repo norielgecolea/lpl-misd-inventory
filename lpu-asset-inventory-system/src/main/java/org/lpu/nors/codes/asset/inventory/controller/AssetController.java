@@ -58,6 +58,16 @@ public class AssetController {
         );
     }
 
+    @GetMapping("/lookup")
+    public AssetResponse lookup(@RequestParam String code) {
+        return assetService.lookup(code);
+    }
+
+    @GetMapping("/next-tag")
+    public java.util.Map<String, String> nextTag() {
+        return java.util.Map.of("assetTag", assetService.nextTag());
+    }
+
     @GetMapping("/{id}")
     public AssetResponse get(@PathVariable UUID id) {
         return assetService.get(id);

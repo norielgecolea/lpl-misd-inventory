@@ -11,10 +11,14 @@
   <div class="page-head">
     <div>
       <h1>{{ item.assetTag }}</h1>
-      <p class="meta">{{ categoryLabel(item.category) }} · {{ item.departmentName }} · {{ statusLabel(item.status) }}</p>
+      <p class="meta">
+        {{ categoryLabel(item.category) }} · {{ item.departmentName }}
+        <span class="pill" [attr.data-tone]="statusTone(item.status)">{{ statusLabel(item.status) }}</span>
+      </p>
     </div>
     <div class="page-actions">
-      <button class="btn" type="button" (click)="openEdit()">Edit</button>
+      <button class="btn" type="button" (click)="printLabel()">Print barcode</button>
+      <button class="btn-plain" type="button" (click)="openEdit()">Edit</button>
       @if (item.status === 'DISPOSED' && auth.isAdmin()) {
         <button class="btn-plain" type="button" (click)="showUnretire.set(true)">Restore</button>
       }
@@ -33,7 +37,12 @@
     </div>
   </div>
 
-  <section class="sheet" style="padding: 12px">
+  <section class="identity">
+    <div class="sheet barcode-card">
+      <app-barcode [value]="item.assetTag" />
+      <p class="hint">Scan this label to open the asset.</p>
+    </div>
+    <div class="sheet" style="padding: 12px">
     <dl class="detail-grid">
       <dt>Description</dt><dd>{{ item.description }}</dd>
       <dt>Type</dt><dd>{{ item.assetTypeName }}</dd>
@@ -59,6 +68,7 @@
         <dt>MAC address</dt><dd>{{ spec.macAddress || '—' }}</dd>
       }
     </dl>
+    </div>
   </section>
 
   <h2 class="section-title">Assignment history</h2>

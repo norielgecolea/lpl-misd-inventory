@@ -15,6 +15,11 @@ public interface AssetRepository extends JpaRepository<Asset, UUID>, JpaSpecific
 
     Optional<Asset> findByAssetTagIgnoreCase(String assetTag);
 
+    List<Asset> findBySerialNumberIgnoreCase(String serialNumber);
+
+    @Query("select a.assetTag from Asset a")
+    List<String> findAllAssetTags();
+
     long countByStatus(AssetStatus status);
 
     @Query("select a.category, count(a) from Asset a where a.status <> :disposed group by a.category")

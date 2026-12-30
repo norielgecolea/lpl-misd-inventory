@@ -1,6 +1,10 @@
 <div class="page-head">
-  <h1>Dashboard</h1>
+  <div>
+    <h1>Dashboard</h1>
+    <p class="meta">Campus hardware, who holds it, and what needs attention.</p>
+  </div>
   <div class="page-actions">
+    <a class="btn" routerLink="/assets/register">Register asset</a>
     <button class="btn-plain" type="button" (click)="download('inventory')">Inventory CSV</button>
     <button class="btn-plain" type="button" (click)="download('accountability')">Accountability CSV</button>
     <button class="btn-plain" type="button" (click)="download('eol')">End of life CSV</button>

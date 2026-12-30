@@ -1,15 +1,16 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, HostListener, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { filter, firstValueFrom } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
 import { InventoryApi } from '../../core/inventory-api.service';
 import { errorMessage } from '../../core/format';
+import { BarcodeScan } from '../../shared/barcode-scan';
 import { Modal } from '../../shared/modal';
 
 @Component({
   selector: 'app-admin-layout',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, FormsModule, Modal],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, FormsModule, Modal, BarcodeScan],
   templateUrl: './admin-layout.html',
 })
 export class AdminLayout {
@@ -17,7 +18,13 @@ export class AdminLayout {
   private readonly api = inject(InventoryApi);
   private readonly router = inject(Router);
   protected readonly unread = signal(0);
+  protected readonly scanCode = signal('');
+  protected readonly scanMessage = signal<string | null>(null);
+  protected readonly showCamera = signal(false);
   protected readonly showPassword = signal(false);
+  private scanBuffer = '';
+  private scanStarted = 0;
+  private lastScanKey = 0;
   protected readonly currentPassword = signal('');
   protected readonly newPassword = signal('');
   protected readonly passwordMessage = signal<string | null>(null);
@@ -31,6 +38,58 @@ export class AdminLayout {
 
   protected logout(): void {
     this.auth.logout();
+  }
+
+  protected onCameraScan(code: string): void {
+    this.showCamera.set(false);
+    this.scanCode.set(code);
+    void this.lookupScan();
+  }
+
+  protected async lookupScan(): Promise<void> {
+    const code = this.scanCode().trim();
+    this.scanMessage.set(null);
+    if (!code) {
+      return;
+    }
+    try {
+      const asset = await firstValueFrom(this.api.lookupAsset(code));
+      this.scanCode.set('');
+      await this.router.navigate(['/assets', asset.id]);
+    } catch (err) {
+      this.scanMessage.set(errorMessage(err, 'No asset matches that barcode.'));
+    }
+  }
+
+  @HostListener('document:keydown', ['$event'])
+  protected onScannerKey(event: KeyboardEvent): void {
+    const target = event.target as HTMLElement | null;
+    if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT')) {
+      this.scanBuffer = '';
+      return;
+    }
+    if (event.key === 'Enter') {
+      const code = this.scanBuffer.trim();
+      const burst = Date.now() - this.scanStarted;
+      this.scanBuffer = '';
+      if (code.length >= 3 && burst < 1200) {
+        event.preventDefault();
+        this.scanCode.set(code);
+        void this.lookupScan();
+      }
+      return;
+    }
+    if (event.key.length !== 1 || event.ctrlKey || event.altKey || event.metaKey) {
+      return;
+    }
+    const now = Date.now();
+    if (!this.scanBuffer || now - this.lastScanKey > 60) {
+      this.scanBuffer = event.key;
+      this.scanStarted = now;
+    } else {
+      this.scanBuffer += event.key;
+    }
+    this.lastScanKey = now;
   }
 
   private refreshUnread(): void {

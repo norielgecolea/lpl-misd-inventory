@@ -3,14 +3,19 @@ import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
 import { InventoryApi } from '../../core/inventory-api.service';
-import { errorMessage, formatWhen, statusLabel } from '../../core/format';
+import { errorMessage, formatWhen, statusLabel, statusTone } from '../../core/format';
 import { DisposalRequest } from '../../core/models';
 
 @Component({
   selector: 'app-disposals',
   imports: [RouterLink],
   template: `
-    <div class="page-head"><h1>Disposal</h1></div>
+    <div class="page-head">
+      <div>
+        <h1>Disposal</h1>
+        <p class="meta">Requests to retire assets, with admin approval before disposal.</p>
+      </div>
+    </div>
     @if (message()) { <p class="notice-ok">{{ message() }}</p> }
     @if (error()) { <p class="notice">{{ error() }}</p> }
     <div class="sheet">
@@ -23,7 +28,7 @@ import { DisposalRequest } from '../../core/models';
               <td>{{ row.reason }}</td>
               <td>{{ row.method }}</td>
               <td>{{ formatWhen(row.requestedAt) }} · {{ row.requestedBy }}</td>
-              <td>{{ statusLabel(row.status) }}</td>
+              <td><span class="pill" [attr.data-tone]="statusTone(row.status)">{{ statusLabel(row.status) }}</span></td>
               <td>
                 @if (auth.isAdmin() && row.status === 'REQUESTED') {
                   <button class="linkish" type="button" (click)="approve(row)">Approve</button>
@@ -48,6 +53,7 @@ export class DisposalsPage {
   protected readonly message = signal<string | null>(null);
   protected readonly formatWhen = formatWhen;
   protected readonly statusLabel = statusLabel;
+  protected readonly statusTone = statusTone;
   protected readonly auth = inject(AuthService);
   private readonly api = inject(InventoryApi);
 

@@ -11,7 +11,10 @@ import { Modal } from '../../shared/modal';
   imports: [FormsModule, Modal],
   template: `
     <div class="page-head">
-      <h1>Locations</h1>
+      <div>
+        <h1>Locations</h1>
+        <p class="meta">Buildings and rooms used when registering assets.</p>
+      </div>
       <button class="btn" type="button" (click)="openCreate()">Add location</button>
     </div>
     @if (message()) { <p class="notice-ok">{{ message() }}</p> }
@@ -25,7 +28,7 @@ import { Modal } from '../../shared/modal';
               <td>{{ location.building }}</td>
               <td>{{ location.room }}</td>
               <td>{{ location.notes || '—' }}</td>
-              <td>{{ location.active ? 'Active' : 'Inactive' }}</td>
+              <td><span class="pill" [attr.data-tone]="location.active ? 'ok' : 'bad'">{{ location.active ? 'Active' : 'Inactive' }}</span></td>
               <td><button class="linkish" type="button" (click)="openEdit(location)">Edit</button></td>
             </tr>
           } @empty {

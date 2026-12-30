@@ -29,7 +29,7 @@ Import columns: `employeeNo`, `name`, and optionally `department`, `position`, `
 
 ## Inventory scope
 
-The system registers institutional IT hardware, records location and warranty, assigns one active accountability at a time from the RFID employee directory, keeps assignment and lifecycle history, tracks maintenance and disposal approval, and raises in-app notifications before end of life and warranty expiry. It does not include QR scanning, software licenses, full procurement, depreciation, or email notifications.
+The system registers institutional IT hardware, records location and warranty, assigns one active accountability at a time from the RFID employee directory, keeps assignment and lifecycle history, tracks maintenance and disposal approval, and raises in-app notifications before end of life and warranty expiry. Asset tags print as Code 128 barcodes. A USB barcode scanner or the camera can open an asset by tag or serial number. It does not include software licenses, full procurement, depreciation, or email notifications.
 
 See `docs/phase-1.md` for the original data rules. New schema changes live in later Flyway versions.
 

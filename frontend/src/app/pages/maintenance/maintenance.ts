@@ -2,14 +2,19 @@ import { Component, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { InventoryApi } from '../../core/inventory-api.service';
-import { errorMessage, formatWhen, statusLabel } from '../../core/format';
+import { errorMessage, formatWhen, statusLabel, statusTone } from '../../core/format';
 import { MaintenanceRecord } from '../../core/models';
 
 @Component({
   selector: 'app-maintenance',
   imports: [RouterLink],
   template: `
-    <div class="page-head"><h1>Maintenance</h1></div>
+    <div class="page-head">
+      <div>
+        <h1>Maintenance</h1>
+        <p class="meta">Open and completed repair work on campus hardware.</p>
+      </div>
+    </div>
     @if (message()) { <p class="notice-ok">{{ message() }}</p> }
     @if (error()) { <p class="notice">{{ error() }}</p> }
     <div class="sheet">
@@ -22,7 +27,7 @@ import { MaintenanceRecord } from '../../core/models';
               <td>{{ row.kind }}</td>
               <td>{{ row.summary }}</td>
               <td>{{ formatWhen(row.openedAt) }}</td>
-              <td>{{ statusLabel(row.status) }}</td>
+              <td><span class="pill" [attr.data-tone]="statusTone(row.status)">{{ statusLabel(row.status) }}</span></td>
               <td>
                 @if (row.status !== 'COMPLETED') {
                   <button class="linkish" type="button" (click)="complete(row)">Complete</button>
@@ -43,6 +48,7 @@ export class MaintenancePage {
   protected readonly message = signal<string | null>(null);
   protected readonly formatWhen = formatWhen;
   protected readonly statusLabel = statusLabel;
+  protected readonly statusTone = statusTone;
   private readonly api = inject(InventoryApi);
 
   constructor() {

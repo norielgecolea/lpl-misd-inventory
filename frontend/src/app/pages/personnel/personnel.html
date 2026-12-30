@@ -1,5 +1,8 @@
 <div class="page-head">
-  <h1>Employees</h1>
+  <div>
+    <h1>Employees</h1>
+    <p class="meta">Directory used when assigning accountability for campus hardware.</p>
+  </div>
   @if (auth.isAdmin()) {
     <div class="page-actions">
       <button class="btn-plain" type="button" (click)="sync()">Sync directory</button>
@@ -45,7 +48,7 @@
             }
           </td>
           <td>{{ person.source }}</td>
-          <td>{{ person.deleted ? 'Removed' : person.active ? 'Active' : 'Inactive' }}</td>
+          <td><span class="pill" [attr.data-tone]="person.deleted || !person.active ? 'bad' : 'ok'">{{ person.deleted ? 'Removed' : person.active ? 'Active' : 'Inactive' }}</span></td>
         </tr>
       } @empty {
         <tr><td colspan="5">No employees.</td></tr>

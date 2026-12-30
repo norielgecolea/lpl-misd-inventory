@@ -17,6 +17,8 @@ export const routes: Routes = [
       { path: 'dashboard', loadComponent: () => import('./pages/dashboard/dashboard').then((m) => m.DashboardPage) },
       { path: 'notifications', loadComponent: () => import('./pages/notifications/notifications').then((m) => m.NotificationsPage) },
       { path: 'assets', loadComponent: () => import('./pages/assets/assets').then((m) => m.Assets) },
+      { path: 'assets/register', loadComponent: () => import('./pages/asset-register/asset-register').then((m) => m.AssetRegisterPage) },
+      { path: 'labels', loadComponent: () => import('./pages/labels/labels').then((m) => m.LabelsPage) },
       { path: 'assets/:id', loadComponent: () => import('./pages/asset-detail/asset-detail').then((m) => m.AssetDetail) },
       { path: 'locations', loadComponent: () => import('./pages/locations/locations').then((m) => m.LocationsPage) },
       { path: 'asset-types', loadComponent: () => import('./pages/asset-types/asset-types').then((m) => m.AssetTypesPage) },

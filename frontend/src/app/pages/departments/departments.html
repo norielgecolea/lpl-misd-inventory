@@ -1,5 +1,8 @@
 <div class="page-head">
-  <h1>Departments</h1>
+  <div>
+    <h1>Departments</h1>
+    <p class="meta">Offices that own or receive campus hardware.</p>
+  </div>
   <button class="btn" type="button" (click)="showCreate.set(true)">Add department</button>
 </div>
 
@@ -22,7 +25,7 @@
           <td>{{ department.name }}</td>
           <td>{{ department.source }}</td>
           <td>
-            {{ department.active ? 'Yes' : 'No' }}
+            <span class="pill" [attr.data-tone]="department.active ? 'ok' : 'bad'">{{ department.active ? 'Active' : 'Inactive' }}</span>
             @if (auth.isAdmin() && department.source === 'LOCAL') {
               <button class="linkish" style="margin-left: 12px" type="button" (click)="toggle(department)">
                 {{ department.active ? 'Deactivate' : 'Activate' }}

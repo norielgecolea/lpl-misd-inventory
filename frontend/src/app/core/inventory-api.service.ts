@@ -158,6 +158,16 @@ export class InventoryApi {
     return this.http.get<Asset>(`${this.base}/assets/${id}`);
   }
 
+  lookupAsset(code: string): Observable<Asset> {
+    return this.http.get<Asset>(`${this.base}/assets/lookup`, {
+      params: new HttpParams().set('code', code.trim()),
+    });
+  }
+
+  nextAssetTag(): Observable<{ assetTag: string }> {
+    return this.http.get<{ assetTag: string }>(`${this.base}/assets/next-tag`);
+  }
+
   createAsset(body: unknown): Observable<Asset> {
     return this.http.post<Asset>(`${this.base}/assets`, body);
   }

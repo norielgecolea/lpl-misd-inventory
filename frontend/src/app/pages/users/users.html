@@ -1,5 +1,8 @@
 <div class="page-head">
-  <h1>Users</h1>
+  <div>
+    <h1>Users</h1>
+    <p class="meta">Sign-in accounts for asset officers and super admins.</p>
+  </div>
   <button class="btn" type="button" (click)="showCreate.set(true)">Create user</button>
 </div>
 
@@ -19,7 +22,7 @@
           <td>{{ user.username }}</td>
           <td>{{ user.role === 'ADMIN' ? 'Super admin' : 'Asset officer' }}</td>
           <td>
-            {{ user.active ? 'Yes' : 'No' }}
+            <span class="pill" [attr.data-tone]="user.active ? 'ok' : 'bad'">{{ user.active ? 'Active' : 'Inactive' }}</span>
             <button class="linkish" style="margin-left: 12px" type="button" (click)="toggle(user)">{{ user.active ? 'Deactivate' : 'Activate' }}</button>
           </td>
         </tr>

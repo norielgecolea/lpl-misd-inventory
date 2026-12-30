@@ -4,13 +4,15 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
 import { InventoryApi } from '../../core/inventory-api.service';
-import { ASSET_CATEGORIES, categoryLabel, errorMessage, formatDate, formatWhen, formFactorLabel, statusLabel } from '../../core/format';
+import { printBarcodeLabels } from '../../core/barcode';
+import { ASSET_CATEGORIES, categoryLabel, errorMessage, formatDate, formatWhen, formFactorLabel, statusLabel, statusTone } from '../../core/format';
 import { Asset, Assignment, Department, DirectoryEmployee, LifecycleEvent, Location, MaintenanceRecord } from '../../core/models';
+import { BarcodeView } from '../../shared/barcode-view';
 import { Modal } from '../../shared/modal';
 
 @Component({
   selector: 'app-asset-detail',
-  imports: [FormsModule, RouterLink, Modal],
+  imports: [FormsModule, RouterLink, Modal, BarcodeView],
   templateUrl: './asset-detail.html',
 })
 export class AssetDetail {
@@ -29,6 +31,7 @@ export class AssetDetail {
   protected readonly message = signal<string | null>(null);
   protected readonly categoryLabel = categoryLabel;
   protected readonly statusLabel = statusLabel;
+  protected readonly statusTone = statusTone;
   protected readonly formatWhen = formatWhen;
   protected readonly formatDate = formatDate;
   protected readonly formFactorLabel = formFactorLabel;
@@ -171,6 +174,22 @@ export class AssetDetail {
     this.category.set(value);
     if (value === 'COMPUTER' && !this.formFactor()) {
       this.formFactor.set('DESKTOP');
+    }
+  }
+
+  protected printLabel(): void {
+    const item = this.asset();
+    if (!item) {
+      return;
+    }
+    try {
+      printBarcodeLabels([{
+        assetTag: item.assetTag,
+        description: item.description,
+        departmentName: item.departmentName,
+      }]);
+    } catch (err) {
+      this.error.set(err instanceof Error ? err.message : 'Could not print the barcode.');
     }
   }
 

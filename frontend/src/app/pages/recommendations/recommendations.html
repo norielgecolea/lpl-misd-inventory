@@ -1,5 +1,8 @@
 <div class="page-head">
-  <h1>Recommendations</h1>
+  <div>
+    <h1>Recommendations</h1>
+    <p class="meta">Draft and issue accountability recommendations for assigned hardware.</p>
+  </div>
   <button class="btn" type="button" (click)="showCreate.set(true)">New draft</button>
 </div>
 
@@ -26,7 +29,7 @@
       @for (item of items(); track item.id) {
         <tr>
           <td>{{ item.recommendationNo }}<div class="meta">{{ formatWhen(item.createdAt) }}</div></td>
-          <td>{{ statusLabel(item.status) }}</td>
+          <td><span class="pill" [attr.data-tone]="statusTone(item.status)">{{ statusLabel(item.status) }}</span></td>
           <td>{{ item.departmentName }}</td>
           <td>{{ item.purpose }}</td>
           <td>

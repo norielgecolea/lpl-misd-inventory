@@ -11,7 +11,10 @@ import { AppNotification } from '../../core/models';
   imports: [RouterLink],
   template: `
     <div class="page-head">
-      <h1>Notifications</h1>
+      <div>
+        <h1>Notifications</h1>
+        <p class="meta">End-of-life and warranty alerts for campus hardware.</p>
+      </div>
       <div class="page-actions">
         @if (auth.isAdmin()) {
           <button class="btn-plain" type="button" (click)="scan()">Scan now</button>
@@ -41,9 +44,10 @@ import { AppNotification } from '../../core/models';
               </td>
               <td>
                 @if (!row.readAt) {
-                  <button class="linkish" type="button" (click)="markRead(row)">Mark read</button>
+                  <span class="pill" data-tone="warn">Unread</span>
+                  <button class="linkish" style="margin-left: 10px" type="button" (click)="markRead(row)">Mark read</button>
                 } @else {
-                  Read
+                  <span class="pill" data-tone="ok">Read</span>
                 }
               </td>
             </tr>

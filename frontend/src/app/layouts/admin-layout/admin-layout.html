@@ -9,7 +9,9 @@
       <a routerLink="/dashboard" routerLinkActive="is-active">Dashboard</a>
       <a routerLink="/notifications" routerLinkActive="is-active">Notifications{{ unread() ? ' (' + unread() + ')' : '' }}</a>
       <div class="nav-group">Inventory</div>
-      <a routerLink="/assets" routerLinkActive="is-active">Assets</a>
+      <a routerLink="/assets" routerLinkActive="is-active" [routerLinkActiveOptions]="{ exact: true }">Assets</a>
+      <a routerLink="/assets/register" routerLinkActive="is-active">Register</a>
+      <a routerLink="/labels" routerLinkActive="is-active">Barcode labels</a>
       <a routerLink="/locations" routerLinkActive="is-active">Locations</a>
       <a routerLink="/asset-types" routerLinkActive="is-active">Asset types</a>
       <div class="nav-group">Lifecycle</div>
@@ -36,6 +38,23 @@
 
   <div class="workspace-wrap">
     <header class="topbar">
+      <form class="scan-bar" (ngSubmit)="lookupScan()">
+        <label class="scan-label" for="barcode-scan">Scan barcode</label>
+        <input
+          id="barcode-scan"
+          class="field"
+          name="scanCode"
+          placeholder="Scan asset tag or serial, then Enter"
+          autocomplete="off"
+          [ngModel]="scanCode()"
+          (ngModelChange)="scanCode.set($event)"
+        />
+        <button class="btn" type="submit">Find</button>
+        <button class="btn-plain" type="button" (click)="showCamera.set(true)">Camera</button>
+      </form>
+      @if (scanMessage()) {
+        <p class="scan-message">{{ scanMessage() }}</p>
+      }
       <a class="bell" routerLink="/notifications" [attr.aria-label]="unread() ? 'Notifications, ' + unread() + ' unread' : 'Notifications'">
         <svg class="bell-icon" viewBox="0 0 24 24" aria-hidden="true">
           <path d="M12 3a6 6 0 0 0-6 6v2.2c0 .7-.2 1.4-.6 2L4 16h16l-1.4-2.8c-.4-.6-.6-1.3-.6-2V9a6 6 0 0 0-6-6zm0 18a2.5 2.5 0 0 0 2.4-2H9.6A2.5 2.5 0 0 0 12 21z"/>
@@ -50,6 +69,10 @@
     </main>
   </div>
 </div>
+
+<app-modal [open]="showCamera()" title="Scan barcode" (closed)="showCamera.set(false)">
+  <app-barcode-scan (scanned)="onCameraScan($event)" (stopped)="showCamera.set(false)" />
+</app-modal>
 
 <app-modal [open]="showPassword()" title="Change password" (closed)="showPassword.set(false)">
   @if (passwordError()) {

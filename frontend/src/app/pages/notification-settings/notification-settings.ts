@@ -8,7 +8,12 @@ import { errorMessage } from '../../core/format';
   selector: 'app-notification-settings',
   imports: [FormsModule],
   template: `
-    <div class="page-head"><h1>Notification settings</h1></div>
+    <div class="page-head">
+      <div>
+        <h1>Notification settings</h1>
+        <p class="meta">Lead days used to raise end-of-life and warranty alerts.</p>
+      </div>
+    </div>
     @if (message()) { <p class="notice-ok">{{ message() }}</p> }
     @if (error()) { <p class="notice">{{ error() }}</p> }
     <form class="form-grid" (ngSubmit)="save()">

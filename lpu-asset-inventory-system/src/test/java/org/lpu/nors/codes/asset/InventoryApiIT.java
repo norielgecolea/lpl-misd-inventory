@@ -173,6 +173,20 @@ class InventoryApiIT {
         assertSeparatePeripheral(withComputer, "PC-1-M", "MOUSE", computerId);
         assertSeparatePeripheral(withComputer, "PC-1-K", "KEYBOARD", computerId);
         assertSeparatePeripheral(withComputer, "PC-1-MON", "MONITOR", computerId);
+        JsonNode lookedUp = json(mockMvc.perform(get("/api/assets/lookup")
+                        .param("code", "PC-1")
+                        .header("Authorization", officer))
+                .andExpect(status().isOk())
+                .andReturn());
+        assertThat(lookedUp.get("id").asText()).isEqualTo(computerId);
+        JsonNode serialLookup = json(mockMvc.perform(get("/api/assets/lookup")
+                        .param("code", "SN-PC-1")
+                        .header("Authorization", officer))
+                .andExpect(status().isOk())
+                .andReturn());
+        assertThat(serialLookup.get("assetTag").asText()).isEqualTo("PC-1");
+        mockMvc.perform(get("/api/assets/next-tag").header("Authorization", officer))
+                .andExpect(status().isOk());
 
         JsonNode disposal = json(mockMvc.perform(post("/api/assets/" + computerId + "/retire")
                         .header("Authorization", officer)

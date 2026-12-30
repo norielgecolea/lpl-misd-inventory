@@ -2,7 +2,7 @@ import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { firstValueFrom } from 'rxjs';
 import { InventoryApi } from '../../core/inventory-api.service';
-import { errorMessage, formatWhen, statusLabel } from '../../core/format';
+import { errorMessage, formatWhen, statusLabel, statusTone } from '../../core/format';
 import { Asset, Department, Personnel, Recommendation } from '../../core/models';
 import { Modal } from '../../shared/modal';
 
@@ -25,6 +25,7 @@ export class Recommendations {
   protected readonly message = signal<string | null>(null);
   protected readonly formatWhen = formatWhen;
   protected readonly statusLabel = statusLabel;
+  protected readonly statusTone = statusTone;
   protected readonly showCreate = signal(false);
   private readonly api = inject(InventoryApi);
 
