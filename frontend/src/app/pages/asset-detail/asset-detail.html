@@ -40,7 +40,6 @@
   <section class="identity">
     <div class="sheet barcode-card">
       <app-barcode [value]="item.assetTag" />
-      <p class="hint">Scan this label to open the asset.</p>
     </div>
     <div class="sheet" style="padding: 12px">
     <dl class="detail-grid">
@@ -194,7 +193,6 @@
           </select>
         }
       </label>
-      <p class="hint span-2">This department is kept until the asset is assigned. Assignment uses the employee's department.</p>
       <label class="lbl">Date of purchase
         <input class="field" type="date" name="acquiredOn" [ngModel]="acquiredOn()" (ngModelChange)="acquiredOn.set($event)" />
       </label>
@@ -235,7 +233,6 @@
               <label class="check"><input type="checkbox" [checked]="includesMonitor()" (change)="onMonitorToggle($event)" /> Monitor <span class="suffix">-MON</span></label>
             }
           </div>
-          <p class="hint">Date of purchase, brand, model, and serial number follow this asset.</p>
         </fieldset>
       }
       @if (deletePrompt()) {
@@ -259,7 +256,6 @@
       <p class="notice">{{ error() }}</p>
     }
     <form class="form-grid" (ngSubmit)="unretire()">
-      <p class="span-2 meta">The asset returns to inventory. The previous accountability stays closed.</p>
       <label class="lbl span-2">Status
         <select class="field" name="unretireStatus" [ngModel]="unretireStatus()" (ngModelChange)="unretireStatus.set($event)">
           <option value="IN_SERVICE">In service</option>
@@ -292,7 +288,6 @@
           }
         </select>
       </label>
-      <p class="span-2 meta">Employees are read from the RFID system. The asset department becomes this employee's department. Assignment history stays on this system.</p>
       <label class="lbl span-2">Reason
         <input class="field" name="reason" [ngModel]="reason()" (ngModelChange)="reason.set($event)" />
       </label>

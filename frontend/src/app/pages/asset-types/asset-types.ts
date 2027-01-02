@@ -12,10 +12,7 @@ import { Modal } from '../../shared/modal';
   imports: [FormsModule, Modal],
   template: `
     <div class="page-head">
-      <div>
-        <h1>Asset types</h1>
-        <p class="meta">Hardware categories, groups, and useful-life defaults.</p>
-      </div>
+      <h1>Asset types</h1>
       @if (auth.isAdmin()) {
         <button class="btn" type="button" (click)="openCreate()">Add type</button>
       }

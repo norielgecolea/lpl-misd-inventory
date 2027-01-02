@@ -11,10 +11,7 @@ import { AppNotification } from '../../core/models';
   imports: [RouterLink],
   template: `
     <div class="page-head">
-      <div>
-        <h1>Notifications</h1>
-        <p class="meta">End-of-life and warranty alerts for campus hardware.</p>
-      </div>
+      <h1>Notifications</h1>
       <div class="page-actions">
         @if (auth.isAdmin()) {
           <button class="btn-plain" type="button" (click)="scan()">Scan now</button>

@@ -1,6 +1,5 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, inject, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { printBarcodeLabels } from '../../core/barcode';
 import { InventoryApi } from '../../core/inventory-api.service';
@@ -13,18 +12,19 @@ const LAST_PLACE_KEY = 'lpu_asset_last_place';
 
 @Component({
   selector: 'app-asset-register',
-  imports: [FormsModule, RouterLink, Modal, BarcodeScan],
+  imports: [FormsModule, Modal, BarcodeScan],
   templateUrl: './asset-register.html',
 })
-export class AssetRegisterPage {
+export class AssetRegisterForm {
+  readonly saved = output<string>();
+  readonly cancelled = output<void>();
+
   protected readonly departments = signal<Department[]>([]);
   protected readonly locations = signal<Location[]>([]);
   protected readonly categories = ASSET_CATEGORIES;
   protected readonly categoryLabel = categoryLabel;
   protected readonly error = signal<string | null>(null);
-  protected readonly message = signal<string | null>(null);
   protected readonly saving = signal(false);
-  protected readonly created = signal<Asset[]>([]);
   protected readonly showCamera = signal(false);
 
   protected readonly assetTag = signal('');
@@ -51,7 +51,6 @@ export class AssetRegisterPage {
   private descriptionIsAutomatic = true;
 
   private readonly api = inject(InventoryApi);
-  private readonly router = inject(Router);
 
   constructor() {
     this.api.departments().subscribe({
@@ -103,7 +102,6 @@ export class AssetRegisterPage {
 
   protected async create(andPrint: boolean): Promise<void> {
     this.error.set(null);
-    this.message.set(null);
     if (!this.assetTag().trim() || !this.description().trim() || !this.formDepartment()) {
       this.error.set('Asset tag, description, and department are required.');
       return;
@@ -160,38 +158,16 @@ export class AssetRegisterPage {
           departmentName: asset.departmentName,
         })),
       ];
-      this.created.set([asset]);
-      this.message.set(
-        extras.length ? `Asset registered. Also added ${extras.join(', ')}.` : 'Asset registered.',
-      );
       if (andPrint) {
         printBarcodeLabels(labels);
       }
+      this.saved.emit(
+        extras.length ? `Asset registered. Also added ${extras.join(', ')}.` : 'Asset registered.',
+      );
     } catch (err) {
       this.error.set(errorMessage(err, 'Could not register the asset.'));
     } finally {
       this.saving.set(false);
-    }
-  }
-
-  protected async registerAnother(): Promise<void> {
-    this.created.set([]);
-    this.message.set(null);
-    this.serialNumber.set('');
-    this.brand.set('');
-    this.model.set('');
-    this.processor.set('');
-    this.memory.set('');
-    this.storage.set('');
-    this.operatingSystem.set('');
-    this.description.set(categoryLabel(this.formCategory()));
-    await this.suggestTag();
-  }
-
-  protected openCreated(): void {
-    const asset = this.created()[0];
-    if (asset) {
-      void this.router.navigate(['/assets', asset.id]);
     }
   }
 

@@ -1,14 +1,16 @@
 import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { InventoryApi } from '../../core/inventory-api.service';
 import { ASSET_CATEGORIES, ASSET_GROUPS, categoryLabel, errorMessage, formatDate, groupLabel, statusLabel, statusTone } from '../../core/format';
 import { Asset, Department, Location } from '../../core/models';
+import { Modal } from '../../shared/modal';
+import { AssetRegisterForm } from '../asset-register/asset-register';
 
 @Component({
   selector: 'app-assets',
-  imports: [FormsModule, RouterLink],
+  imports: [FormsModule, RouterLink, Modal, AssetRegisterForm],
   templateUrl: './assets.html',
 })
 export class Assets {
@@ -31,8 +33,11 @@ export class Assets {
   protected readonly assigned = signal('');
   protected readonly error = signal<string | null>(null);
   protected readonly message = signal<string | null>(null);
+  protected readonly showRegister = signal(false);
 
   private readonly api = inject(InventoryApi);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
 
   constructor() {
     this.api.departments().subscribe({
@@ -43,7 +48,25 @@ export class Assets {
       next: (locations) => this.locations.set(locations.filter((location) => location.active)),
       error: () => undefined,
     });
+    if (this.route.snapshot.queryParamMap.get('register') === '1') {
+      this.showRegister.set(true);
+      void this.router.navigate([], { queryParams: {}, replaceUrl: true });
+    }
     void this.load();
+  }
+
+  protected openRegister(): void {
+    this.showRegister.set(true);
+  }
+
+  protected closeRegister(): void {
+    this.showRegister.set(false);
+  }
+
+  protected async onRegistered(message: string): Promise<void> {
+    this.showRegister.set(false);
+    this.message.set(message);
+    await this.load();
   }
 
   protected async load(): Promise<void> {
@@ -65,5 +88,4 @@ export class Assets {
       this.error.set(errorMessage(err, 'Could not load assets.'));
     }
   }
-
 }

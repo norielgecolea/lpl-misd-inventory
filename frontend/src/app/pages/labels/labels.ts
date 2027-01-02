@@ -12,10 +12,7 @@ import { Asset } from '../../core/models';
   imports: [FormsModule, RouterLink],
   template: `
     <div class="page-head">
-      <div>
-        <h1>Barcode labels</h1>
-        <p class="meta">Print Code 128 labels from asset tags. Scan a printed label to open the asset.</p>
-      </div>
+      <h1>Barcode labels</h1>
       <button class="btn" type="button" [disabled]="!selected().length" (click)="printSelected()">Print selected</button>
     </div>
     @if (error()) { <p class="notice">{{ error() }}</p> }

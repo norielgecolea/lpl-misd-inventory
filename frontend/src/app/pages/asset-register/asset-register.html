@@ -1,137 +1,91 @@
-<div class="page-head">
-  <div>
-    <h1>Register asset</h1>
-    <p class="meta">Scan the serial number, keep the suggested tag, and save. A barcode label can be printed immediately.</p>
-  </div>
-  <a class="btn-plain" routerLink="/assets">Back to assets</a>
-</div>
-
-@if (message()) {
-  <p class="notice-ok">{{ message() }}</p>
-}
 @if (error()) {
   <p class="notice">{{ error() }}</p>
 }
 
-@if (created().length) {
-  <section class="sheet success-panel">
-    <h2>Ready for labeling</h2>
-    <p>Print the barcode now and stick it on the asset. Scanning that label later opens this record.</p>
-    <div class="page-actions">
-      <button class="btn" type="button" (click)="openCreated()">Open asset</button>
-      <button class="btn-plain" type="button" (click)="registerAnother()">Register another</button>
-    </div>
-  </section>
-} @else {
-  <form class="register-page" (ngSubmit)="create(true)">
-    <section class="sheet form-card">
-      <h2>1. What is it?</h2>
-      <div class="form-grid">
-        <label class="lbl">Type
-          <select class="field" name="formCategory" [ngModel]="formCategory()" (ngModelChange)="onCategory($event)">
-            @for (item of categories; track item) {
-              <option [value]="item">{{ categoryLabel(item) }}</option>
-            }
-          </select>
-        </label>
-        <label class="lbl">Asset tag
-          <input class="field" name="assetTag" [ngModel]="assetTag()" (ngModelChange)="assetTag.set($event)" />
-        </label>
-        <label class="lbl span-2">Description
-          <input class="field" name="description" [ngModel]="description()" (ngModelChange)="setDescription($event)" />
-        </label>
-        <label class="lbl">Serial number
-          <input class="field" name="serialNumber" [ngModel]="serialNumber()" (ngModelChange)="serialNumber.set($event)" placeholder="Scan or type" />
-        </label>
-        <div class="lbl">
-          <span>Read serial barcode</span>
-          <button class="btn-plain" type="button" (click)="showCamera.set(true)">Use camera</button>
-        </div>
-        <label class="lbl">Brand<input class="field" name="brand" [ngModel]="brand()" (ngModelChange)="brand.set($event)" /></label>
-        <label class="lbl">Model<input class="field" name="model" [ngModel]="model()" (ngModelChange)="model.set($event)" /></label>
+<form class="form-grid register-form" (ngSubmit)="create(true)">
+  <label class="lbl">Type
+    <select class="field" name="formCategory" [ngModel]="formCategory()" (ngModelChange)="onCategory($event)">
+      @for (item of categories; track item) {
+        <option [value]="item">{{ categoryLabel(item) }}</option>
+      }
+    </select>
+  </label>
+  <label class="lbl">Asset tag
+    <input class="field" name="assetTag" [ngModel]="assetTag()" (ngModelChange)="assetTag.set($event)" />
+  </label>
+  <label class="lbl span-2">Description
+    <input class="field" name="description" [ngModel]="description()" (ngModelChange)="setDescription($event)" />
+  </label>
+  <div class="serial-row span-2">
+    <label class="lbl">Serial number
+      <input class="field" name="serialNumber" [ngModel]="serialNumber()" (ngModelChange)="serialNumber.set($event)" placeholder="Scan or type" />
+    </label>
+    <button class="btn-plain" type="button" (click)="showCamera.set(true)">Scan serial</button>
+  </div>
+  <label class="lbl">Brand<input class="field" name="brand" [ngModel]="brand()" (ngModelChange)="brand.set($event)" /></label>
+  <label class="lbl">Model<input class="field" name="model" [ngModel]="model()" (ngModelChange)="model.set($event)" /></label>
+  <label class="lbl">Department
+    <select class="field" name="formDepartment" [ngModel]="formDepartment()" (ngModelChange)="formDepartment.set($event)">
+      <option value="">Select</option>
+      @for (department of departments(); track department.id) {
+        <option [value]="department.id">{{ department.name }}</option>
+      }
+    </select>
+  </label>
+  <label class="lbl">Location
+    <select class="field" name="formLocation" [ngModel]="formLocation()" (ngModelChange)="formLocation.set($event)">
+      <option value="">None</option>
+      @for (location of locations(); track location.id) {
+        <option [value]="location.id">{{ location.label }}</option>
+      }
+    </select>
+  </label>
+  <label class="lbl">Status
+    <select class="field" name="formStatus" [ngModel]="formStatus()" (ngModelChange)="formStatus.set($event)">
+      <option value="IN_STOCK">In stock</option>
+      <option value="IN_SERVICE">In service</option>
+    </select>
+  </label>
+  <label class="lbl">Date of purchase
+    <input class="field" type="date" name="acquiredOn" [ngModel]="acquiredOn()" (ngModelChange)="acquiredOn.set($event)" />
+  </label>
+  <label class="lbl">Warranty end
+    <input class="field" type="date" name="warrantyEnd" [ngModel]="warrantyEnd()" (ngModelChange)="warrantyEnd.set($event)" />
+  </label>
+  <label class="lbl">Vendor<input class="field" name="vendor" [ngModel]="vendor()" (ngModelChange)="vendor.set($event)" /></label>
+  <label class="lbl">Purchase order<input class="field" name="purchaseOrder" [ngModel]="purchaseOrder()" (ngModelChange)="purchaseOrder.set($event)" /></label>
+
+  @if (formCategory() === 'COMPUTER') {
+    <p class="section-label span-2">Computer</p>
+    <label class="lbl">Form factor
+      <select class="field" name="formFactor" [ngModel]="formFactor()" (ngModelChange)="onFormFactor($event)">
+        <option value="DESKTOP">Desktop system unit</option>
+        <option value="AIO">All-in-one</option>
+        <option value="LAPTOP">Laptop</option>
+      </select>
+    </label>
+    <label class="lbl">Processor<input class="field" name="processor" [ngModel]="processor()" (ngModelChange)="processor.set($event)" /></label>
+    <label class="lbl">Memory<input class="field" name="memory" [ngModel]="memory()" (ngModelChange)="memory.set($event)" /></label>
+    <label class="lbl">Storage<input class="field" name="storage" [ngModel]="storage()" (ngModelChange)="storage.set($event)" /></label>
+    <label class="lbl">Operating system<input class="field" name="operatingSystem" [ngModel]="operatingSystem()" (ngModelChange)="operatingSystem.set($event)" /></label>
+    <fieldset class="bundle">
+      <legend>Also register</legend>
+      <div class="checks">
+        <label class="check"><input type="checkbox" [checked]="includesMouse()" (change)="includesMouse.set($any($event.target).checked)" /> Mouse <span class="suffix">-M</span></label>
+        <label class="check"><input type="checkbox" [checked]="includesKeyboard()" (change)="includesKeyboard.set($any($event.target).checked)" /> Keyboard <span class="suffix">-K</span></label>
+        @if (formFactor() !== 'AIO') {
+          <label class="check"><input type="checkbox" [checked]="includesMonitor()" (change)="includesMonitor.set($any($event.target).checked)" /> Monitor <span class="suffix">-MON</span></label>
+        }
       </div>
-    </section>
+    </fieldset>
+  }
 
-    <section class="sheet form-card">
-      <h2>2. Where does it belong?</h2>
-      <div class="form-grid">
-        <label class="lbl">Department
-          <select class="field" name="formDepartment" [ngModel]="formDepartment()" (ngModelChange)="formDepartment.set($event)">
-            <option value="">Select</option>
-            @for (department of departments(); track department.id) {
-              <option [value]="department.id">{{ department.name }}</option>
-            }
-          </select>
-        </label>
-        <label class="lbl">Location
-          <select class="field" name="formLocation" [ngModel]="formLocation()" (ngModelChange)="formLocation.set($event)">
-            <option value="">None</option>
-            @for (location of locations(); track location.id) {
-              <option [value]="location.id">{{ location.label }}</option>
-            }
-          </select>
-        </label>
-        <label class="lbl">Status
-          <select class="field" name="formStatus" [ngModel]="formStatus()" (ngModelChange)="formStatus.set($event)">
-            <option value="IN_STOCK">In stock</option>
-            <option value="IN_SERVICE">In service</option>
-          </select>
-        </label>
-        <p class="hint span-2">The department stays until the asset is assigned. Assignment uses the employee's department from the RFID attendance records.</p>
-      </div>
-    </section>
-
-    <section class="sheet form-card">
-      <h2>3. Purchase and warranty</h2>
-      <div class="form-grid">
-        <label class="lbl">Date of purchase
-          <input class="field" type="date" name="acquiredOn" [ngModel]="acquiredOn()" (ngModelChange)="acquiredOn.set($event)" />
-        </label>
-        <label class="lbl">Warranty end
-          <input class="field" type="date" name="warrantyEnd" [ngModel]="warrantyEnd()" (ngModelChange)="warrantyEnd.set($event)" />
-        </label>
-        <label class="lbl">Vendor<input class="field" name="vendor" [ngModel]="vendor()" (ngModelChange)="vendor.set($event)" /></label>
-        <label class="lbl">Purchase order<input class="field" name="purchaseOrder" [ngModel]="purchaseOrder()" (ngModelChange)="purchaseOrder.set($event)" /></label>
-      </div>
-    </section>
-
-    @if (formCategory() === 'COMPUTER') {
-      <section class="sheet form-card">
-        <h2>4. Computer details</h2>
-        <div class="form-grid register-form">
-          <label class="lbl">Form factor
-            <select class="field" name="formFactor" [ngModel]="formFactor()" (ngModelChange)="onFormFactor($event)">
-              <option value="DESKTOP">Desktop system unit</option>
-              <option value="AIO">All-in-one</option>
-              <option value="LAPTOP">Laptop</option>
-            </select>
-          </label>
-          <label class="lbl">Processor<input class="field" name="processor" [ngModel]="processor()" (ngModelChange)="processor.set($event)" /></label>
-          <label class="lbl">Memory<input class="field" name="memory" [ngModel]="memory()" (ngModelChange)="memory.set($event)" /></label>
-          <label class="lbl">Storage<input class="field" name="storage" [ngModel]="storage()" (ngModelChange)="storage.set($event)" /></label>
-          <label class="lbl">Operating system<input class="field" name="operatingSystem" [ngModel]="operatingSystem()" (ngModelChange)="operatingSystem.set($event)" /></label>
-          <fieldset class="bundle">
-            <legend>Also register</legend>
-            <div class="checks">
-              <label class="check"><input type="checkbox" [checked]="includesMouse()" (change)="includesMouse.set($any($event.target).checked)" /> Mouse <span class="suffix">-M</span></label>
-              <label class="check"><input type="checkbox" [checked]="includesKeyboard()" (change)="includesKeyboard.set($any($event.target).checked)" /> Keyboard <span class="suffix">-K</span></label>
-              @if (formFactor() !== 'AIO') {
-                <label class="check"><input type="checkbox" [checked]="includesMonitor()" (change)="includesMonitor.set($any($event.target).checked)" /> Monitor <span class="suffix">-MON</span></label>
-              }
-            </div>
-            <p class="hint">Date of purchase, brand, model, and serial number follow this computer. Each bundled item gets its own barcode.</p>
-          </fieldset>
-        </div>
-      </section>
-    }
-
-    <div class="form-actions register-actions">
-      <a class="btn-plain" routerLink="/assets">Cancel</a>
-      <button class="btn-plain" type="button" [disabled]="saving()" (click)="create(false)">Save only</button>
-      <button class="btn" type="submit" [disabled]="saving()">Save and print barcode</button>
-    </div>
-  </form>
-}
+  <div class="form-actions">
+    <button class="btn-plain" type="button" (click)="cancelled.emit()">Cancel</button>
+    <button class="btn-plain" type="button" [disabled]="saving()" (click)="create(false)">Save</button>
+    <button class="btn" type="submit" [disabled]="saving()">Save and print</button>
+  </div>
+</form>
 
 <app-modal [open]="showCamera()" title="Scan serial number" (closed)="showCamera.set(false)">
   <app-barcode-scan (scanned)="applySerial($event)" (stopped)="showCamera.set(false)" />

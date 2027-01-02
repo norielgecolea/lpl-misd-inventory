@@ -9,10 +9,7 @@ import { errorMessage } from '../../core/format';
   imports: [FormsModule],
   template: `
     <div class="page-head">
-      <div>
-        <h1>Notification settings</h1>
-        <p class="meta">Lead days used to raise end-of-life and warranty alerts.</p>
-      </div>
+      <h1>Notification settings</h1>
     </div>
     @if (message()) { <p class="notice-ok">{{ message() }}</p> }
     @if (error()) { <p class="notice">{{ error() }}</p> }

@@ -2,7 +2,6 @@
   <form class="login-box" (ngSubmit)="onSubmit()">
     <div class="login-mark">Lyceum of the Philippines University</div>
     <h1>IT Inventory</h1>
-    <p class="meta">Campus hardware, accountability, and barcodes.</p>
 
     <label class="lbl" for="username">Username
       <input id="username" class="field" name="username" autocomplete="username" [ngModel]="username()" (ngModelChange)="username.set($event)" />

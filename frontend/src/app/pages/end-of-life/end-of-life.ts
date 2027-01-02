@@ -9,10 +9,7 @@ import { EndOfLifeAsset } from '../../core/models';
   imports: [RouterLink],
   template: `
     <div class="page-head">
-      <div>
-        <h1>End of life</h1>
-        <p class="meta">Assets that reach the end of useful life within the next year, including those already past that date.</p>
-      </div>
+      <h1>End of life</h1>
     </div>
     @if (error()) { <p class="notice">{{ error() }}</p> }
     <div class="sheet">

@@ -12,7 +12,6 @@ type BarcodeDetectorLike = {
         <p class="notice">{{ error() }}</p>
       }
       <video #preview class="scan-video" autoplay playsinline muted></video>
-      <p class="hint">Point the camera at the asset barcode, or use a USB barcode scanner in the scan box.</p>
       <div class="form-actions">
         <button class="btn-plain" type="button" (click)="stopped.emit()">Close camera</button>
       </div>

@@ -10,10 +10,7 @@ import { MaintenanceRecord } from '../../core/models';
   imports: [RouterLink],
   template: `
     <div class="page-head">
-      <div>
-        <h1>Maintenance</h1>
-        <p class="meta">Open and completed repair work on campus hardware.</p>
-      </div>
+      <h1>Maintenance</h1>
     </div>
     @if (message()) { <p class="notice-ok">{{ message() }}</p> }
     @if (error()) { <p class="notice">{{ error() }}</p> }

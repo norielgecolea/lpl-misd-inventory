@@ -11,10 +11,7 @@ import { DisposalRequest } from '../../core/models';
   imports: [RouterLink],
   template: `
     <div class="page-head">
-      <div>
-        <h1>Disposal</h1>
-        <p class="meta">Requests to retire assets, with admin approval before disposal.</p>
-      </div>
+      <h1>Disposal</h1>
     </div>
     @if (message()) { <p class="notice-ok">{{ message() }}</p> }
     @if (error()) { <p class="notice">{{ error() }}</p> }

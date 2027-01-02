@@ -1,10 +1,7 @@
 <div class="page-head">
-  <div>
-    <h1>Dashboard</h1>
-    <p class="meta">Campus hardware, who holds it, and what needs attention.</p>
-  </div>
+  <h1>Dashboard</h1>
   <div class="page-actions">
-    <a class="btn" routerLink="/assets/register">Register asset</a>
+    <a class="btn" routerLink="/assets" [queryParams]="{ register: 1 }">Register asset</a>
     <button class="btn-plain" type="button" (click)="download('inventory')">Inventory CSV</button>
     <button class="btn-plain" type="button" (click)="download('accountability')">Accountability CSV</button>
     <button class="btn-plain" type="button" (click)="download('eol')">End of life CSV</button>
@@ -19,7 +16,6 @@
   @if (data.nearingEndOfLife.length) {
     <section class="life-warning">
       <h2>Nearing end of life</h2>
-      <p>Useful life follows the asset type unless an override is recorded. These assets reach that date within the next year.</p>
       <div class="sheet">
         <table class="data">
           <thead>

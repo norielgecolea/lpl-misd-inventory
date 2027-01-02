@@ -11,10 +11,7 @@ import { Modal } from '../../shared/modal';
   imports: [FormsModule, Modal],
   template: `
     <div class="page-head">
-      <div>
-        <h1>Locations</h1>
-        <p class="meta">Buildings and rooms used when registering assets.</p>
-      </div>
+      <h1>Locations</h1>
       <button class="btn" type="button" (click)="openCreate()">Add location</button>
     </div>
     @if (message()) { <p class="notice-ok">{{ message() }}</p> }

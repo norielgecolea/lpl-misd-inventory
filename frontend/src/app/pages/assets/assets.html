@@ -1,11 +1,8 @@
 <div class="page-head">
-  <div>
-    <h1>Assets</h1>
-    <p class="meta">Search the register, or scan a barcode from the header to open an asset.</p>
-  </div>
+  <h1>Assets</h1>
   <div class="page-actions">
     <a class="btn-plain" routerLink="/labels">Print barcodes</a>
-    <a class="btn" routerLink="/assets/register">Register asset</a>
+    <button class="btn" type="button" (click)="openRegister()">Register asset</button>
   </div>
 </div>
 
@@ -107,3 +104,9 @@
     </tbody>
   </table>
 </div>
+
+<app-modal [open]="showRegister()" title="Register asset" [wide]="true" (closed)="closeRegister()">
+  @if (showRegister()) {
+    <app-asset-register (saved)="onRegistered($event)" (cancelled)="closeRegister()" />
+  }
+</app-modal>

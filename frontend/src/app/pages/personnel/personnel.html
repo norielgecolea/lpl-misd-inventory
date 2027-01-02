@@ -1,8 +1,5 @@
 <div class="page-head">
-  <div>
-    <h1>Employees</h1>
-    <p class="meta">Directory used when assigning accountability for campus hardware.</p>
-  </div>
+  <h1>Employees</h1>
   @if (auth.isAdmin()) {
     <div class="page-actions">
       <button class="btn-plain" type="button" (click)="sync()">Sync directory</button>
@@ -105,7 +102,6 @@
         </select>
         <button class="btn" type="submit" [disabled]="assigning() || !assetId()">Assign</button>
       </div>
-      <p class="meta">The asset department becomes this employee’s department. An asset already held by someone else moves to this employee.</p>
     </form>
   }
 </app-modal>
